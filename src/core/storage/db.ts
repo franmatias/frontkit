@@ -1,6 +1,6 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
 
-export const stores = ['kv', 'toolStates', 'userPresets', 'projects', 'designProjects', 'handoff', 'meta'] as const
+export const stores = ['kv', 'toolStates', 'userPresets', 'projects', 'designProjects', 'forms', 'handoff', 'meta'] as const
 export type Store = (typeof stores)[number]
 export interface RecordValue {
   schemaVersion: number
@@ -9,6 +9,7 @@ export interface RecordValue {
 }
 type Entry = { key: string; value: RecordValue }
 interface Database extends DBSchema {
+  forms: Entry
   kv: Entry
   toolStates: Entry
   userPresets: Entry
@@ -21,6 +22,7 @@ type Change = { store: Store; key: string; value?: RecordValue }
 export type Snapshot = Record<Store, Record<string, RecordValue>>
 
 export const emptySnapshot = (): Snapshot => ({
+  forms: Object.create(null),
   kv: Object.create(null),
   toolStates: Object.create(null),
   userPresets: Object.create(null),
@@ -40,7 +42,7 @@ const failures = new EventTarget()
 
 export async function initStorage() {
   try {
-    database = await openDB<Database>('frontkit', 2, {
+    database = await openDB<Database>('frontkit', 3, {
       upgrade(db) {
         for (const store of stores) if (!db.objectStoreNames.contains(store)) db.createObjectStore(store)
       },
@@ -66,6 +68,11 @@ export function onWriteFailure(listener: () => void) {
 
 export function read(store: Store, key: string) {
   return database ? database.get(store, key) : Promise.resolve(memory[store][key])
+}
+
+export async function readForms() {
+  if (database) return database.getAll('forms', IDBKeyRange.bound('form:', 'form:~'))
+  return Object.entries(memory.forms).filter(([key]) => key.startsWith('form:')).map(([, entry]) => entry)
 }
 
 export async function snapshot(): Promise<Snapshot> {

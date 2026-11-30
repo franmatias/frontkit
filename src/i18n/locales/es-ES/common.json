@@ -506,6 +506,13 @@
       "tags": {
         "main": "Starter Kit · proyecto CSS"
       }
+    },
+    "form-builder": {
+      "name": "Generador de formularios",
+      "description": "Diseña formularios de uno o varios pasos con FormForge. Arrastra campos al lienzo, configura condiciones y valida el resultado antes de exportar HTML, CSS y JavaScript.",
+      "tags": {
+        "main": "Formulario · FormForge · validación · HTML"
+      }
     }
   }
 }

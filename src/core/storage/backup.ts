@@ -15,7 +15,7 @@ const backupSchema = v.strictObject({
   exportedAt: v.pipe(v.string(), v.isoTimestamp()),
   data: v.strictObject({
     kv: record, toolStates: record, userPresets: record, projects: record,
-    designProjects: v.optional(record, {}), handoff: record, meta: record,
+    forms: v.optional(record, {}), designProjects: v.optional(record, {}), handoff: record, meta: record,
   }),
 })
 

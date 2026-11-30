@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { read, write } from './db'
-export const auditSources=['layout','table-builder','meta-tags','starter-kit','responsive-kit'] as const
+export const auditSources=['layout','table-builder','meta-tags','starter-kit','responsive-kit','form-builder'] as const
 type Source=typeof auditSources[number]
 const content=(max:number)=>v.pipe(v.string(),v.maxLength(max))
 const schema=v.strictObject({from:v.picklist(auditSources),to:v.literal('a11y-audit'),createdAt:v.number(),html:content(500_000),css:content(200_000)})

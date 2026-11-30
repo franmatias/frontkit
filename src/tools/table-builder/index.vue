@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {active as design} from '../../core/design-project'
 import { ref, watch } from 'vue'
 import { useRoute,useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -70,7 +71,7 @@ function scene(s:State){
 </script>
 <template>
   <ToolWorkspace :logic="logic">
-    <template #controls="{state,update}">
+    <template #controls="{state,update}"><label v-if="design?.points.length">Usar breakpoint del proyecto<select value="" @change="update(s=>{s.breakpoint=Number(($event.target as HTMLSelectElement).value)})"><option disabled value="">Seleccionar punto</option><option v-for="p in design.points" :key="p.name" :value="p.min*(p.unit==='px'?1:16)" :disabled="p.min*(p.unit==='px'?1:16)>900 || p.min*(p.unit==='px'?1:16)<300">{{p.name}} · {{p.min}}{{p.unit}}</option></select></label>
       <div v-if="incoming" class="notice"><p>{{t('tool.tableDraft',{count:incoming.count})}}</p><button type="button" class="btn" :disabled="worker.busy.value" @click="loadMock">Preparar filas enviadas</button></div>
       <button v-if="importRows" type="button" class="btn" @click="update(applyMock)">Importar {{importRows.values.length}} filas</button>
       <label>Título de la tabla<input type="text" maxlength="180" :value="state.caption" @input="update(s=>{s.caption=val($event)},'caption')" /></label>

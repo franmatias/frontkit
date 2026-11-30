@@ -1,3 +1,4 @@
+import {makeContribution,sourceLayers} from './contributions'
 import type { GenericSchema } from 'valibot'
 import { parse } from 'valibot'
 
@@ -20,12 +21,14 @@ export interface ToolLogic<S> {
   neverPersist?: (keyof S)[]
   outputs: Record<string, (state: S) => string>
   presets: Preset<S>[]
+  contribution?: (state:S)=>ReturnType<typeof makeContribution>[]
   random?: () => S
 }
 
 export function defineTool<S>(tool: Omit<ToolLogic<S>, 'schemaVersion' | 'migrate'>): ToolLogic<S> {
   return {
     ...tool,
+    contribution:tool.contribution??(sourceLayers[tool.id] && (tool.outputs.css || tool.id==='meta-tags') ? state=>[makeContribution(tool.id,tool.outputs.css?.(state)??'',state)] : undefined),
     schemaVersion: 1,
     migrate(raw, fromVersion) {
       if (fromVersion !== 1) throw new Error('Unsupported schema version')

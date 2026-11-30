@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed,onScopeDispose,ref,shallowRef,watch } from 'vue'
+import {active,contribute} from '../../core/design-project'
 import ToolWorkspace from '../../components/shared/ToolWorkspace.vue'
 import CodeOutputPanel from '../../components/shared/CodeOutputPanel.vue'
 import FileDropZone from '../../components/shared/FileDropZone.vue'
@@ -87,6 +88,12 @@ async function archive(){
   const entries=await Promise.all(files.map(async ([name,blob])=>[name,new Uint8Array(await blob.arrayBuffer())] as const))
   downloadBlob(zipFiles(Object.fromEntries(entries)),'favicons-frontkit.zip')
 }
+async function addIcon(state:State){
+ const icon=result.value?.files['icon-32.png']
+ if(!icon)return
+ try{const bytes=new Uint8Array(await icon.arrayBuffer());let binary='';for(const n of bytes)binary+=String.fromCharCode(n)
+ await contribute('favicon','/* favicon */',{themeColor:state.themeColor,png:btoa(binary)});error.value='Icono guardado en el proyecto.'}catch(e){error.value=String(e)}
+}
 function linkPreview(state:State){return {html:tags(state,result.value?.svg)}}
 </script>
 <template>
@@ -131,7 +138,7 @@ function linkPreview(state:State){return {html:tags(state,result.value?.svg)}}
           <button type="button" class="btn primary" @click="archive">Descargar paquete ZIP</button>
           <button v-for="(data,name) in result.files" :key="name" type="button" class="btn" @click="downloadBlob(data,String(name))">{{name}}</button>
         </div>
-        <CodeOutputPanel name="etiquetas-favicon" :outputs="linkPreview(state)" />
+        <button v-if="active && result" class="btn" @click="addIcon(state)">Añadir favicon al proyecto</button><CodeOutputPanel name="etiquetas-favicon" :outputs="linkPreview(state)" />
       </div>
     </template>
   </ToolWorkspace>

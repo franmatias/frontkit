@@ -60,7 +60,8 @@
     "typography": "Tipografía",
     "assets": "Recursos gráficos",
     "html": "HTML y SEO",
-    "refactor": "Refactorización"
+    "refactor": "Refactorización",
+    "kits": "Kits integradores"
   },
   "settings": {
     "appearance": "Apariencia",
@@ -490,6 +491,20 @@
       "description": "Pega HTML, carga un archivo o extrae una página desde su URL. Limpia el contenido y compara el original con la salida en HTML, Markdown o texto plano.",
       "tags": {
         "main": "html limpiar saneamiento artículo extraer markdown word docs correo conversor"
+      }
+    },
+    "responsive-kit": {
+      "name": "Responsive Kit",
+      "description": "Diseña breakpoints y regiones, compara la misma página a varios anchos y analiza o convierte las media queries de tu CSS.",
+      "tags": {
+        "main": "Responsive Kit · proyecto CSS"
+      }
+    },
+    "starter-kit": {
+      "name": "Starter Kit",
+      "description": "Combina instantáneas de tus herramientas, tokens y componentes accesibles. Revisa la guía de estilo y descarga la plantilla completa en ZIP.",
+      "tags": {
+        "main": "Starter Kit · proyecto CSS"
       }
     }
   }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {receiveDesign} from '../../core/design-handoff'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RefactorPane from '../../components/shared/RefactorPane.vue'
@@ -8,8 +9,9 @@ import { useWorker } from '../../composables/useWorker'
 import { apply, defaults, plan, type Proposal } from './logic'
 import type { Job, Result } from './worker'
 
-const html = ref(receiveCleaned('bem') ?? '<article class="card">\n  <h2 class="title">Ficha</h2>\n  <button class="btn-red is-active">Aceptar</button>\n</article>')
-const css = ref('')
+const incomingDesign=receiveDesign('bem')
+const html = ref(incomingDesign?.html??receiveCleaned('bem') ?? '<article class="card">\n  <h2 class="title">Ficha</h2>\n  <button class="btn-red is-active">Aceptar</button>\n</article>')
+const css = ref(incomingDesign?.css??'')
 const options = reactive(defaults())
 const proposals = ref<Proposal[]>()
 const output = ref<ReturnType<typeof apply>>()

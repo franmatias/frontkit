@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {receiveDesign} from '../../core/design-handoff'
 import * as v from 'valibot'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -19,7 +20,7 @@ const { t } = useI18n()
 const label = (key: string) => t('detail.css-minifier.' + key)
 const { state, update, ready } = useToolState(logic)
 const input = ref<HTMLTextAreaElement>()
-const text = ref('')
+const text = ref(receiveDesign('css-minifier')?.css??'')
 const fileError = ref('')
 const running = ref(false)
 type Failure = { reason: string; line?: number; column?: number }

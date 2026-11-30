@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DesignProjectMenu from '../shared/DesignProjectMenu.vue'
 import { Braces, Command, Github, Menu, PanelLeftClose, Settings, Sun } from 'lucide-vue-next'
 import { computed, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -48,7 +49,7 @@ const current = computed(() => findTool(route.meta.toolId))
           <button class="icon-btn mobile-menu" type="button" :aria-label="t('app.menu')" @click="drawer?.showModal()"><Menu :size="20" /></button>
           <span class="crumb">{{ current ? t('category.' + current.category) + ' / ' : '' }}{{ t(String(route.meta.title ?? 'app.catalog')) }}</span>
         </div>
-        <div class="header-actions">
+        <div class="header-actions"><DesignProjectMenu />
           <button class="btn search-trigger" type="button" :aria-label="t('app.search')" @click="palette?.show()"><Command :size="16" /> <span>{{ t('app.search') }}</span><kbd>Ctrl K</kbd></button>
           <button class="icon-btn" type="button" :aria-label="t('app.changeTheme')" @click="settings.cycleTheme()"><Sun :size="19" /></button>
           <a class="icon-btn" href="https://github.com/franmatias/frontkit" :aria-label="t('app.github')"><Github :size="19" /></a>

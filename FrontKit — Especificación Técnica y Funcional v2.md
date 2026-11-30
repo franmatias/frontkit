@@ -1370,3 +1370,613 @@ Opciones comunes: **fin de línea** LF o CRLF, descarga con nombre y extensión 
 2. **Soporte de `.eml`:** ¿hito de la Etapa 7 o fuera de alcance?
 3. **`DOMPurify` como segunda capa:** añade una dependencia (≈ 20 KB gzip ⚠️); ¿la aceptas o prefieres solo la lista blanca propia?
 4. **Persistencia de la entrada:** desactivada por defecto por contener posibles datos personales; ¿la quieres activada por defecto como en el resto de herramientas?
+
+## 32. Kit integrador 1: CSS Starter Kit (plantilla CSS)
+
+**Ruta:** `/tools/starter-kit` · **id:** `starter-kit` · **Categoría:** `kits` (nueva) · **Etapa:** 12 · **Móvil:** usable (asistente por pasos) · **Compartir enlace:** solo configuración (sin contribuciones)
+
+Se aplican todas las reglas anteriores. Este kit y el de la sección 33 elevan el catálogo a **41 herramientas** y son los primeros que **consumen** el resultado de las demás en lugar de generar un único fragmento.
+
+### 32.1 Propósito y principios
+
+Genera una **plantilla CSS completa y lista para usar** (reset, tokens, tipografía, layout, componentes, utilidades, movimiento, tema oscuro y página de demostración) **ensamblando lo que el usuario ya ha diseñado con el resto de herramientas**.
+
+- **Sin duplicar lógica:** el kit no reimplementa generadores; solo compone contribuciones de otras herramientas y añade el «pegamento» (orden de capas, nombres, colisiones, demo y revisión).
+- **Todo es sustituible:** cada pieza puede venir de una herramienta, de un preajuste incluido o desactivarse.
+- **Resultado revisable y verificable:** nada se exporta sin pasar por un informe de calidad (32.7).
+- **Privacidad y offline:** todo local, sin peticiones de red.
+
+### 32.2 Cómo colaboran las herramientas: contribuciones y proyecto activo
+
+Tres mecanismos complementarios, que amplían el *handoff* de la sección 15:
+
+1. **Proyecto de diseño activo:** un contenedor persistente (`designProjects` en IndexedDB) con nombre, prefijo, puntos de ruptura y las contribuciones recibidas. El **chip «Proyecto: …»** de la cabecera permite crear, cambiar, duplicar y eliminar proyectos. Los proyectos se exportan e importan como `.frontkit-project.json` y entran en el backup.
+2. **«Añadir al proyecto»:** botón en la barra de `ToolWorkspace` (solo visible si hay proyecto activo y la herramienta declara contribuciones). Guarda una **instantánea** de la salida y del estado de la herramienta en una *ranura* (por ejemplo, las sombras actuales como `--shadow-*`).
+3. **Enlace vivo (opcional):** una ranura puede quedar **vinculada al último estado guardado** de la herramienta en lugar de a una instantánea, y se refresca al abrir el Starter Kit (con indicador «desactualizado» y botón «Actualizar»). Por defecto se usan instantáneas, que son reproducibles.
+
+**Contrato de contribución** (nuevo campo opcional en `ToolLogic<S>`):
+
+```ts
+type ContributionKind =
+  | 'reset' | 'tokens' | 'typography' | 'fonts' | 'effects' | 'motion'
+  | 'layout' | 'component' | 'background' | 'shape' | 'icons' | 'head' | 'breakpoints';
+
+interface Contribution {
+  id: string;                    // estable: 'shadow:elevation-2'
+  kind: ContributionKind;
+  layer: 'reset' | 'tokens' | 'base' | 'layout' | 'components' | 'utilities' | 'themes';
+  css: string;                   // CSS nativo
+  tailwind?: string;             // @theme / @layer base|components
+  scss?: string;
+  tokens?: DtcgFragment;         // fragmento W3C Design Tokens
+  provides: string[];            // custom properties o clases que define
+  requires: string[];            // lo que necesita (p. ej. '--color-primary')
+  source: { tool: string; stateHash: string; at: number };
+}
+
+// En ToolLogic<S>: contribution?: (state: S, ctx: ProjectContext) => Contribution[];
+```
+
+- Las contribuciones se validan con valibot y se rechazan si hay inyección evidente (`</style>`, `@import` externo, `url()` remoto): **nada de red**.
+- `provides`/`requires` permiten **resolver dependencias** (por ejemplo, un componente que requiere `--color-primary`) y detectar huecos.
+- El registro suma `contributes?: ContributionKind[]` a `ToolDefinition` y la categoría `kits`.
+
+**Matriz de colaboración:**
+
+| Herramienta | Ranura / tipo | Qué aporta a la plantilla |
+| --- | --- | --- |
+| `css-reset` (30.8) | `reset` | Hoja de reinicio ya seleccionada |
+| `tokens` (10), `palette` (9), `color-converter` (30.3) | `tokens` | Colores claro/oscuro, espaciado, radios, sombras; escalas tonales (la herramienta de conversión no contribuye, solo normaliza valores) |
+| `type-scale` (25.2), `fluid-type` (25.1) | `typography` | Escala y `clamp()` por paso |
+| `font-pairing` (25.3) | `fonts` | Variables `--font-*`, etiquetas `<link>` (o `@fontsource`) para el demo |
+| `shadow`, `border`, `gradient` | `effects` | `--shadow-*`, `--radius-*`, `--gradient-*` |
+| `transform`, `filter`, `blob`, `clip-path` | `shape` / `effects` | Clases de utilidad nombradas (`.u-shape-blob-1`, `.u-clip-arrow`) |
+| `backgrounds` (26.3) | `background` | Patrones y malla como utilidades `.u-bg-*` |
+| `animation`, `transitions` (30.6) | `motion` | `@keyframes`, `--transition-*`, variante `prefers-reduced-motion` |
+| `layout` (8), `container-queries` (30.7), `stacking` (28.4) | `layout` / `component` | Patrones de maquetación nombrados, reglas `@container`, escala de `z-index` sugerida |
+| `responsive-kit` (33) | `breakpoints`, `layout` | Puntos de ruptura del proyecto y reglas responsive por región |
+| `table-builder` (27.5) | `component` | CSS de tablas accesibles y sus modos responsivos |
+| `svg-sprite` (27.2) | `icons` | Referencia al sprite y clase `.icon` con `currentColor` |
+| `favicon` (27.3), `meta-tags` (27.4) | `head` | Etiquetas `<head>` que se incluyen en la página de demostración |
+
+**Herramientas que actúan sobre el resultado** (no contribuyen, **procesan** la plantilla final): `css-minifier` (versión `.min.css`), `bem` y `smacss` (reorganización opcional), `css-converter` (variante SCSS o Tailwind), `a11y-audit` (auditoría de la demo) y `html-cleaner` (no interviene).
+
+### 32.3 Arquitectura de la plantilla
+
+**Orden de capas** (declarado **una sola vez** al inicio y alineado con SMACSS, 28.3):
+
+```css
+@layer reset, tokens, base, layout, components, utilities, themes;
+```
+
+| Capa | Contenido | Equivalencia SMACSS |
+| --- | --- | --- |
+| `reset` | Reinicio | Base |
+| `tokens` | Variables de diseño (`:root`, `[data-theme='dark']`) | Theme / Base |
+| `base` | Estilos de elementos (tipografía, enlaces, formularios básicos, `:focus-visible`) | Base |
+| `layout` | Contenedor, rejilla, patrones de página, puntos de ruptura | Layout |
+| `components` | Botón, tarjeta, formulario, alerta, etc. (BEM) | Module + State |
+| `utilities` | Utilidades `.u-*` mínimas | State / Layout |
+| `themes` | Variantes de tema (`[data-theme]`) | Theme |
+
+Las utilidades **sin capa** ganarían a todo lo que está en capas; por eso las utilidades **se declaran dentro de `utilities`** y solo se permite `!important` en reglas de accesibilidad (`.u-visually-hidden`, `prefers-reduced-motion`).
+
+**Estructura del paquete exportado:**
+
+```text
+mi-proyecto/
+├── css/
+│   ├── main.css                 # orden de capas + @import con layer()
+│   ├── 00-reset.css
+│   ├── 01-tokens.css            # :root y [data-theme='dark']
+│   ├── 02-base.css
+│   ├── 03-layout.css
+│   ├── 04-components/ (button.css, card.css, form.css, …)
+│   ├── 05-utilities.css
+│   ├── 06-themes.css
+│   ├── styles.css               # bundle sin @import (recomendado en producción)
+│   └── styles.min.css
+├── tailwind/theme.css           # alternativa @theme + @layer base/components
+├── scss/ (_tokens.scss, _mixins.scss, main.scss)
+├── tokens.json                  # W3C Design Tokens
+├── index.html                   # página de demostración (guía de estilo)
+└── README.md                    # uso, capas, créditos de herramientas, decisiones
+```
+
+- **`@import` en producción** genera cascadas de peticiones: el paquete incluye `main.css` (modular, para desarrollo) y `styles.css` **ya empaquetado**; el README lo explica.
+- **Objetivos (`target`):** `css` (por defecto), `scss` (parciales con `&__elemento` y mixins de breakpoints) y `tailwind4` (`@theme` + `@layer base` y `@layer components`). Los objetivos se obtienen por el motor de `css-converter` (28.1) y `lib/tailwind` y su cobertura se informa en la revisión.
+- **Nomenclatura:** `prefix` configurable (vacío por defecto), variables `--{prefix}-color-primary`, componentes en **BEM** (`.btn`, `.btn--primary`, `.card__title`), utilidades `.u-*`, estados `.is-*`/`.has-*`.
+- **Anidamiento nativo:** opción desactivada por defecto (con aviso de compatibilidad y de que no admite `&__x`, 28.1).
+
+### 32.4 Flujo del asistente (8 pasos)
+
+Cada paso muestra el estado de sus ranuras: **«De Sombras (actualizado)»**, **«De Sombras (desactualizado)»**, **«Preajuste»**, **«Desactivado»** o **«Falta»**, con enlace para abrir la herramienta de origen y volver.
+
+1. **Proyecto:** nombre, prefijo, arquitectura (`capas` por defecto, `smacss` o `mínima`), objetivo, idioma de la demo, soporte de modo oscuro (sí/no/solo sistema).
+2. **Fundamentos:** reset (de `css-reset` o preajuste) y **tokens** (de `tokens`/`palette`, con contraste evaluado en vivo).
+3. **Tipografía:** de `type-scale`/`fluid-type` y `font-pairing`; vista previa con el UI Kit.
+4. **Layout y breakpoints:** contenedor, rejilla, patrones de `layout`, puntos de ruptura (de `responsive-kit` o preajuste Tailwind/Bootstrap/Material).
+5. **Componentes:** selección de recetas (32.5) y de efectos (`shadow`, `border`, `gradient`) que se mapean a variantes.
+6. **Movimiento y fondos:** `transitions`, `animation`, `backgrounds`, formas; con `prefers-reduced-motion` incluido siempre.
+7. **Demo y revisión:** generación de `index.html` y del informe de calidad.
+8. **Exportar:** ZIP, copiar archivo por archivo, descarga de `styles.css`/`styles.min.css`, o «Enviar a…» BEM, SMACSS, Minificador.
+
+### 32.5 Recetas de componentes (BEM, accesibles y basadas en tokens)
+
+Las recetas están **redactadas desde cero para FrontKit (MIT)**, sin reproducir librerías de terceros. Reglas comunes a todas:
+
+- **Solo tokens, nunca valores literales:** cada receta declara `requires` (por ejemplo `--color-primary`, `--radius-md`, `--shadow-sm`); si falta uno, el asistente lo señala y propone el valor por defecto del preajuste.
+- **Estados completos:** `:hover` (solo bajo `@media (hover: hover)`), `:focus-visible`, `:active`, `[disabled]`/`[aria-disabled='true']`, y `[aria-invalid='true']` en formularios.
+- **Accesibilidad:** objetivos táctiles ≥ 24×24 px (WCAG 2.2) con recomendación de 44 px en acciones principales; foco visible con contraste suficiente; soporte de `@media (forced-colors: active)` y de `prefers-reduced-motion`; el modo oscuro se obtiene **solo cambiando tokens**.
+- **Variantes controlables:** tamaño (`--sm`, `--lg`), énfasis (`--primary`, `--secondary`, `--outline`, `--ghost`, `--danger`) y las **elevaciones/radios/bordes** que el usuario trajo de `shadow`, `border` y `gradient`.
+
+| Receta | Elementos y variantes | Notas de accesibilidad |
+| --- | --- | --- |
+| Botón | `.btn`, `--primary/--secondary/--outline/--ghost/--danger`, `--sm/--lg`, `--icon`, estado de carga | `<button>` nativo; contraste del texto sobre cada variante comprobado |
+| Tarjeta | `.card`, `__media`, `__body`, `__title`, `__actions`, `--horizontal`, `--interactive` | Tarjeta interactiva con un único enlace «estirado» |
+| Formulario | `.field`, `__label`, `__control`, `__hint`, `__error`, `.check`, `.switch` | `label` asociado, error enlazado con `aria-describedby`, estilos en `[aria-invalid]` |
+| Alerta | `.alert`, `--info/--success/--warning/--danger` | Icono más texto, nunca solo color |
+| Insignia | `.badge`, variantes semánticas | Contraste del texto garantizado |
+| Navegación | `.nav`, `__list`, `__link`, `[aria-current='page']`, `.skip-link` | Enlace de salto y estado actual visible |
+| Tabla | `.table`, `--striped`, `--compact`, `--responsive` | Reutiliza la salida de `table-builder` |
+| Diálogo | `.dialog` sobre `<dialog>`, `::backdrop` | Foco gestionado por el elemento nativo |
+| Pestañas | `.tabs`, `__tab`, `__panel` | Estilos para `role='tablist'`; el comportamiento JS no se incluye |
+| Acordeón | `.accordion` sobre `<details>`/`<summary>` | Sin JavaScript |
+
+### 32.6 Utilidades mínimas (opcional, con *tree-shaking* por selección)
+
+Solo se genera lo que el usuario marca y **solo con los pasos de escala usados**:
+
+- Espaciado `.u-m*`, `.u-p*`, `.u-gap-*` a partir de la escala de tokens.
+- Visualización y alineación: `.u-hidden`, `.u-flex`, `.u-grid`, `.u-text-center`, `.u-truncate`, `.u-line-clamp-2`.
+- Patrones de layout: `.u-container`, `.u-stack` (separación vertical con `gap`), `.u-cluster`, `.u-aspect-16-9`.
+- Accesibilidad: `.u-visually-hidden`, `.u-skip-link`.
+- Formas y fondos traídos de `blob`, `clip-path` y `backgrounds` (`.u-shape-*`, `.u-bg-*`).
+- No se compite con Tailwind: con objetivo `tailwind4` **no se generan utilidades** (se usan las de Tailwind).
+
+### 32.7 Página de demostración y revisión de calidad
+
+**`index.html` (guía de estilo viva):** muestra paleta, tipografía, escala de espaciado, sombras/radios, cada componente seleccionado en todas sus variantes y estados, ejemplos de layout y de puntos de ruptura, e incorpora el `<head>` de `meta-tags`/`favicon` si existen. Incluye un **conmutador claro/oscuro** (un pequeño script propio que fija `data-theme` y lo recuerda en `localStorage` del *usuario final*, no de FrontKit) y respeta `prefers-color-scheme`.
+
+**Informe de revisión (se ejecuta antes de exportar):**
+
+| Comprobación | Gravedad si falla |
+| --- | --- |
+| El CSS de cada archivo y del *bundle* se analiza sin errores (`css-tree`) | Error |
+| `@layer` con el orden declarado **una sola vez** y todo el CSS dentro de capas | Error |
+| Todas las ranuras resueltas (`requires` ⊆ `provides`) | Error |
+| Paridad claro/oscuro: cada token de color tiene valor en ambos temas | Error |
+| Contraste AA (WCAG 2.1, y APCA si se eligió) de los pares texto/fondo de los componentes | Error / aviso |
+| Colisiones: mismas variables o selectores definidos por dos herramientas, indicando la procedencia | Aviso (con elección de cuál prevalece) |
+| Especificidad máxima ≤ 0,2,0 fuera de utilidades; sin `!important` salvo accesibilidad | Aviso |
+| `:focus-visible` presente en todos los componentes interactivos | Error |
+| `prefers-reduced-motion` presente si hay movimiento | Error |
+| Tamaño (bruto y estimado gzip con `CompressionStream`) frente a un presupuesto (30 KB gzip por defecto) | Aviso |
+| **Auditoría de accesibilidad de la demo** con el motor de `a11y-audit` (30.9), tema claro y oscuro y tres anchos | Error / aviso |
+| Resumen de compatibilidad por característica usada (`@layer`, anidamiento, OKLCH, `@container`, `color-mix`) con `CSS.supports` ⚠️ | Informativo |
+| Cobertura del objetivo `tailwind4`/`scss` (qué no se pudo convertir) | Aviso |
+
+Cada fallo enlaza con la herramienta o ranura que lo origina («Ajustar en Tokens»).
+
+### 32.8 Estado, persistencia y límites
+
+- **`StarterKitState`:** `project { name, prefix, architecture, target, darkMode, lang }`, `slots: Record<SlotId, { source: 'snapshot' | 'live' | 'preset' | 'off'; contributionIds: string[]; presetId?: string }>`, `components { enabled[], overrides }`, `utilities { enabled[], steps }`, `options { nesting, minify, includeScss, includeTailwind, budgetKb }`, `stopAtStep`.
+- **IndexedDB:** nuevo *object store* `designProjects` (`{ id, name, schemaVersion, createdAt, updatedAt, config, contributions, starterKit }`) con **migración de la versión de base de datos** y pruebas de migración; límite de 2 MB por proyecto. La contribución guarda su CSS, de modo que el proyecto es **reproducible aunque cambien las herramientas**.
+- **Enlace compartido:** solo `config` y los preajustes elegidos (no las contribuciones, por tamaño); las contribuciones viajan en el `.frontkit-project.json`.
+- **Determinismo:** misma configuración y contribuciones producen **exactamente los mismos archivos** (orden estable de reglas, sin marcas de tiempo salvo opción explícita en el README).
+
+### 32.9 Pruebas y DoD del kit
+
+- **Contribuciones:** cada herramienta que contribuye lleva tests de snapshot de sus objetos `Contribution` (CSS válido, `provides`/`requires` correctos).
+- **Plantilla:** *golden files* por arquitectura y objetivo; estructura exacta del ZIP; el *bundle* equivale a los módulos importados (se compara el CSS aplanado); la versión minificada equivale a la normal.
+- **Propiedades:** idempotencia de la composición, ausencia de colisiones silenciosas y resolución de dependencias independiente del orden de llegada.
+- **Calidad visual y a11y:** e2e que abre `index.html` en Chromium, Firefox y WebKit, claro y oscuro, a 375, 768 y 1280 px, y ejecuta `axe` sin infracciones serias; captura de pantalla de referencia (*visual regression*) por preajuste.
+- **Tailwind:** compilación real del objetivo `tailwind4` (sección 18.2).
+- **Migraciones:** de la versión anterior de la base de datos a la que añade `designProjects`.
+- **DoD adicional:** (16) toda herramienta de la matriz 32.2 implementa y prueba `contribution`; (17) ninguna contribución puede introducir recursos remotos; (18) el kit funciona sin conexión.
+
+## 33. Kit integrador 2: Responsive Kit (diseño responsive con media queries)
+
+**Ruta:** `/tools/responsive-kit` · **id:** `responsive-kit` · **Categoría:** `kits` · **Etapa:** 12a · **Móvil:** usable (se recomienda tablet o escritorio) · **Compartir enlace:** configuración y estilos si caben en 8.000 caracteres comprimidos; si no, archivo `.json`
+
+### 33.1 Propósito, alcance y decisiones
+
+Permite **diseñar, convertir y auditar** el comportamiento responsive de una página con **media queries**, a nivel de página y de sistema de puntos de ruptura. Se diferencia de las herramientas existentes:
+
+- `layout` (sección 8) edita el responsive **de un único contenedor** Flex/Grid; `container-queries` (30.7) resuelve el responsive **por componente**. Este kit trabaja a escala de **página** y de **sistema de breakpoints**, y los consume ambos.
+
+Tres modos de trabajo (pestañas) y un asistente opcional:
+
+1. **Breakpoints:** definir el sistema de puntos de ruptura del proyecto.
+2. **Diseñar:** maquetar una página por regiones y definir cambios en cada breakpoint con previsualización multi-ancho.
+3. **Analizar y convertir:** revisar CSS existente, detectar problemas y convertirlo (por ejemplo, *desktop-first* a *mobile-first*).
+4. *(Hito opcional)* **Asistente de breakpoints por contenido.**
+
+Decisiones de diseño:
+
+- **Mobile-first por defecto**, con unidades **`em`/`rem`** en las condiciones para que el zoom y el tamaño de fuente del usuario se respeten. Nota visible en la UI: en una *media query*, `em`/`rem` son relativos al **tamaño de fuente inicial del navegador**, no al `font-size` que declare la página.
+- **Las variables CSS no pueden usarse dentro de una condición `@media`** (`@media (min-width: var(--bp-md))` no es válido). Por eso el kit no genera esa forma y ofrece las alternativas de 33.2 (SCSS, `@custom-media`, `@theme` de Tailwind).
+- **La previsualización usa `<iframe>` reales**, porque las *media queries* se evalúan contra el viewport del documento y no contra un contenedor. Para ver condiciones que el navegador no permite forzar (`prefers-color-scheme`, `hover`, `print`…) se usa **simulación por reescritura** (33.3).
+- **El HTML de las vistas previas siempre lo genera FrontKit** (o pasa por `html-cleaner`); el CSS del usuario nunca ejecuta código.
+
+### 33.2 Modo Breakpoints
+
+- **Estado:** `breakpoints[]` (`id`, `name`, `min`, `unit: 'px' | 'em' | 'rem'`), `strategy` (`mobile-first | desktop-first`), `syntax` (`legacy | range`), `fractionalGap` (para *desktop-first*), y el punto base implícito en 0.
+- **Preajustes** ⚠️ verificar valores: Tailwind v4 (`sm 40rem`, `md 48rem`, `lg 64rem`, `xl 80rem`, `2xl 96rem`), Bootstrap 5 (`576`, `768`, `992`, `1200`, `1400` px), clases de ventana de Material (`600`, `840`, `1200`, `1600` px), «Mínimo» (3 puntos) y «Personalizado».
+- **Validaciones:** orden ascendente, sin duplicados, separación mínima de 120 px entre puntos, máximo 8, nombres válidos.
+- **Sintaxis:** `legacy` (`min-width`/`max-width`) o **rango** (`(40em <= width < 48em)`, ⚠️ verificar soporte). En *desktop-first* se corrige el **hueco fraccionario** (`max-width: 767.98px` o sintaxis de rango) para evitar que un ancho de 767,5 px quede sin estilo.
+- **Salidas del sistema:** mapa y *mixin* SCSS (`@include mq(md)`), `@custom-media --md (min-width: 48em);` (requiere PostCSS ⚠️), bloque `@theme { --breakpoint-md: 48rem; }` de Tailwind v4 ⚠️, JSON DTCG y tabla comentada en CSS.
+- **Integración:** los breakpoints se guardan en el **proyecto activo** y los usan `layout`, `container-queries`, `table-builder` y el Starter Kit (sección 32).
+
+### 33.3 Modo Diseñar
+
+**Modelo (lógica pura):**
+
+- `elements[]`: `{ id, tag, className, parentId, content }` (texto, imagen *placeholder* o región).
+- `rules`: `Record<elementId, Record<'base' | breakpointId | featureId, Partial<Props>>>`.
+- `Props` (lista blanca): `display`, `flexDirection`, `flexWrap`, `justifyContent`, `alignItems`, `gap`, `gridTemplateColumns` (con `TrackDefinition` de la sección 8), `order`, `width`, `maxWidth`, `padding`, `margin`, `fontSize` (con opción de enlazar a `fluid-type`), `textAlign`, `aspectRatio`, `hidden`.
+- **Resolución mobile-first:** el valor en un breakpoint es el definido allí o el del más cercano menor. La UI muestra **«definido aquí»** o **«heredado de md»**, con acciones *restablecer a heredado*, *copiar de otro breakpoint* y *aplicar a todos los mayores*.
+- **Plantillas de página:** Landing, Artículo/Blog, Panel (*dashboard*), Catálogo de productos y Formulario en varias columnas. Las regiones se pueden añadir, duplicar, reordenar, renombrar y cambiar de etiqueta semántica.
+- **Ocultar contenido:** `display: none` lo retira también para las tecnologías de apoyo; se avisa de que no debe usarse para contenido esencial.
+
+**Previsualización multi-ancho:**
+
+- De 1 a 4 *frames* (iframes `sandbox` con `srcdoc`) con anchos **vinculados a los breakpoints** o libres; zoom para ajustar a la pantalla (escala del contenedor, no del viewport del iframe), rotación vertical/horizontal y lista de tamaños de referencia (solo dimensiones, sin marcas) ⚠️.
+- **Regla** con marcadores de cada breakpoint, y redimensionado de un frame por arrastre y por **teclado** (flechas ±1 px, Shift ±10 px, `role='separator'`).
+- **Etiqueta de estado** por frame: breakpoint activo y **lista de consultas activas**, calculada con una función pura `evaluateMediaQuery(query, entorno)` (ancho, alto, orientación, resolución…), verificada contra el navegador real en los tests.
+- **Actualización fluida:** los iframes incluyen un pequeño *puente* propio (con nonce) que sustituye el `<style>` al recibir un mensaje, sin recargar ni perder el scroll; el contenido del usuario no puede ejecutar scripts.
+- **Condiciones de tipo (no de ancho):** `prefers-color-scheme: dark`, `prefers-reduced-motion`, `orientation`, `(hover: hover) and (pointer: fine)`, `(pointer: coarse)`, `prefers-contrast: more`, `forced-colors`, `print`, `min-resolution: 2dppx`, `display-mode: standalone`. Cada una se puede **simular** con interruptores: se reescribe la condición a `all` solo en el CSS de la vista previa (`lib/css/media-simulate.ts`, sobre `css-ast`); el CSS exportado conserva la condición real.
+
+**Comprobaciones automáticas de accesibilidad y robustez:** tamaño de fuente inferior a 16 px en el breakpoint base, objetivos táctiles menores de 24 px en `a`/`button`, breakpoints en `px` con aviso de preferir `em`, presencia de `<meta name='viewport' content='width=device-width, initial-scale=1'>` (y aviso si se intenta `maximum-scale=1` o `user-scalable=no`), y contenido oculto en pantallas pequeñas.
+
+**Salidas:**
+
+1. **CSS mobile-first:** estilos base y bloques `@media (min-width: …)` en orden ascendente, seguidos de los bloques de características y, al final, `print`. Opción de **agrupar por breakpoint** o de **colocar junto a cada elemento**.
+2. **CSS desktop-first** (alternativa) con `max-width` y corrección de huecos.
+3. **SCSS** con `@include mq(md)` y el mapa de breakpoints.
+4. **HTML + Tailwind** con prefijos responsive (`flex-col md:flex-row lg:grid lg:grid-cols-3`), apoyado en la tabla de equivalencias de `lib/tailwind` (28.1); lo que no tiene utilidad se emite como variante con propiedad arbitraria (`md:[display:contents]`); las condiciones de tipo se traducen a variantes como `dark:`, `motion-reduce:`, `print:`, `landscape:`, `pointer-coarse:` ⚠️ verificar nombres en la versión fijada.
+5. **HTML del andamiaje** con clases BEM.
+6. **Contribución** al Starter Kit (`breakpoints` y `layout`).
+
+### 33.4 Modo Analizar y convertir
+
+**Entrada:** CSS pegado o cargado (≤ 1 MB, en Worker con `lib/css-ast`) y, opcionalmente, HTML de muestra para la verificación.
+
+**Análisis (`lib/css/mq-analyze.ts`):**
+
+- **Inventario** de todas las consultas (condición, número de reglas y declaraciones, peso), clasificación de la **estrategia** (mobile-first, desktop-first o mixta) y mezcla de unidades.
+- **Álgebra de intervalos** sobre el eje del ancho para detectar **solapamientos**, **huecos** (con tolerancia de 0,02 px) y consultas **contradictorias o muertas** (`min` mayor que `max`).
+- **Duplicados equivalentes** una vez normalizado (`768px` y `48em` con base 16 px) y **puntos casi iguales** (767/768/769 px) con propuesta de unificación hacia el sistema de breakpoints.
+- Avisos de **legado**: `only screen and`, `device-width`/`device-height` (obsoletos), `-webkit-min-device-pixel-ratio` (→ `min-resolution`), `!important` dentro de consultas.
+
+**Acciones (cada una con vista previa de *diff* y casilla para aplicarla):**
+
+- Normalizar unidades (`px` → `em`/`rem`, con base configurable) y limpiar sintaxis heredada.
+- Convertir a **sintaxis de rango** (y a la inversa).
+- **Unificar breakpoints** cercanos mediante una tabla de equivalencias editable.
+- **Corregir huecos fraccionarios.**
+- **Consolidar** bloques con la misma condición, **solo cuando es seguro** respecto a la cascada (mismo criterio que 28.1: no se mueve una regla por encima de otra que comparta propiedades y pueda sobrescribirla; si no es seguro, se informa).
+- **Convertir *desktop-first* a *mobile-first*:** para el patrón habitual (estilos base de escritorio y `@media (max-width: A)` que los sobrescribe), el valor de móvil pasa a ser el base y el original de escritorio se mueve a `@media (min-width: A+1px)`, tratando niveles anidados de forma recursiva. **Solo se aplica automáticamente en los casos demostrablemente equivalentes** (mismo selector, mismas propiedades, sin diferencias de especificidad ni `!important`); el resto se marca como **revisión manual** con la explicación.
+
+**Verificación de equivalencia:** un botón ejecuta, en un iframe `sandbox='allow-scripts'` sin `allow-same-origin` y con un script propio, el CSS original y el convertido sobre el HTML de muestra (o un DOM sintético a partir de los selectores simples encontrados), barre los anchos de 320 a 1920 px con paso de 16 px **más los límites ±1 px de cada breakpoint**, y compara los estilos calculados. Informa de las diferencias por selector y ancho (comunicación por `postMessage` con nonce; scripts del usuario eliminados con `html-cleaner`).
+
+### 33.5 Asistente de breakpoints por contenido (hito opcional)
+
+A partir del HTML y CSS del usuario, un iframe aislado recorre los anchos de 280 a 1920 px (paso de 8 px, por lotes con `requestAnimationFrame`, límite de 10 s y cancelación) y mide:
+
+- Desbordamiento horizontal del documento y de elementos respecto a su contenedor.
+- Longitud de línea real de los bloques de texto (fuera de **45–75** caracteres).
+- Saltos de línea indeseados en navegaciones y barras de acciones.
+- Imágenes ampliadas por encima de su tamaño natural.
+
+Resultado: un **mapa de calor por ancho** con los rangos problemáticos y una **lista de breakpoints sugeridos** (inicio de cada rango, redondeado y convertido a `em`), con salto a ese ancho en la previsualización. Es una **ayuda orientativa**, no sustituye el criterio del diseñador; se indica en la UI.
+
+### 33.6 Estado, persistencia y presupuesto
+
+- **`ResponsiveKitState`:** `tab` (`breakpoints | design | analyze`), `breakpoints` (o referencia a los del proyecto activo), `strategy`, `syntax`, `elements[]`, `rules`, `frames[]` (anchos, zoom, orientación), `simulated` (condiciones simuladas), `analyze { inputCss (transitorio), options, selectedActions[] }`.
+- **Persistencia:** el estado de diseño y los breakpoints se guardan en IndexedDB (y en el proyecto activo si lo hay); la entrada CSS de *Analizar* es transitoria (≤ 100 KB si el usuario permite recordarla).
+- **Presupuesto:** chunk ≤ 80 KB gzip (excluye `css-ast` y `lib/tailwind` compartidos); el Worker de análisis se carga bajo demanda.
+
+### 33.7 Accesibilidad y usabilidad del propio kit
+
+- Cada *frame* de vista previa tiene `title` descriptivo (por ejemplo «Vista a 768 px») y la lista de consultas activas se anuncia en una región `aria-live` *polite* al cambiar de ancho con el teclado.
+- Redimensionado, reordenación de regiones y edición de reglas disponibles **sin ratón** (selección + flechas + Alt para mover); sin dependencia del arrastre ni de *hover*.
+- Los marcadores de breakpoint y las insignias «definido aquí / heredado» no dependen solo del color.
+
+### 33.8 Pruebas
+
+- **Lógica pura:** resolución mobile-first, orden de salida, corrección de huecos fraccionarios, sintaxis de rango, `evaluateMediaQuery` con tablas de verdad, álgebra de intervalos (propiedad: tras normalizar no hay huecos ni solapes inesperados).
+- **Evaluador de cascada simplificado** (`evaluateAtWidth(reglas, elemento, ancho)`, solo selectores de clase): *property-based testing* de que la conversión *desktop-first* → *mobile-first*, la consolidación y la unificación de breakpoints **no cambian el valor final de ninguna propiedad en ningún ancho** de un conjunto muestreado (incluidos los límites ±1 px).
+- **Contra el navegador real (Playwright, Chromium/Firefox/WebKit):** la lista de consultas activas del modelo coincide con `matchMedia` dentro de un iframe a varios anchos; la verificación de equivalencia detecta una conversión deliberadamente defectuosa; la simulación por reescritura activa y desactiva reglas como se espera.
+- **Salidas:** *golden files* de CSS, SCSS, HTML+Tailwind y *mixins*; compilación real de las clases Tailwind (sección 18.2); el CSS generado se analiza sin errores.
+- **Rendimiento:** cuatro frames con edición continua sin tareas largas > 200 ms; análisis de 1 MB de CSS en Worker con progreso.
+- **Accesibilidad:** `axe` sobre la interfaz del kit y navegación por teclado de las tres pestañas.
+
+### 33.9 Integraciones y DoD del kit
+
+- **Integraciones (*handoff*, sección 15):** «Usar breakpoints del proyecto» en `layout`, `container-queries` y `table-builder`; «Enviar a Starter Kit»; «Enviar a Minificador / BEM / SMACSS»; «Auditar» el HTML del andamiaje con `a11y-audit`; enlace de los tamaños de fuente a `fluid-type`.
+- **DoD adicional:** (19) la lógica de conversión incluye siempre su prueba de equivalencia de cascada; (20) toda salida muestra la advertencia de que las variables CSS no se usan en condiciones `@media` cuando el usuario intenta hacerlo.
+
+## 34. Hoja de ruta, riesgos y decisiones de los kits integradores
+
+### 34.1 Etapa 12 (posterior a las Etapas 5–11)
+
+| Hito | Contenido | Criterio de salida |
+| --- | --- | --- |
+| 12.0 — Infraestructura | Categoría `kits`; almacén `designProjects` con **migración de la base de datos**; chip de proyecto activo; botón «Añadir al proyecto» en `ToolWorkspace`; contrato `contribution` en `ToolLogic` y validación; almacén de breakpoints del proyecto | Tests de migración; las contribuciones se validan y rechazan recursos remotos; el backup incluye proyectos |
+| 12.1 — Contribuciones | Cada herramienta de la matriz 32.2 implementa `contribution` (una PR pequeña por herramienta) | Snapshot tests de `Contribution` por herramienta |
+| 12a — Responsive Kit | Modos Breakpoints, Diseñar y Analizar/Convertir; verificación de equivalencia; asistente por contenido como **hito opcional** | Equivalencia de cascada demostrada por propiedad y por navegador real; `matchMedia` coincide con el modelo |
+| 12b — Starter Kit | Asistente de 8 pasos, recetas, utilidades, demo e informe de calidad; objetivos `css`, `scss` y `tailwind4` | ZIP reproducible byte a byte; `axe` sin infracciones serias en la demo (claro/oscuro, 3 anchos); compilación Tailwind real |
+
+Orden y dependencias: **12.0 → 12.1 → 12a → 12b** (el Starter Kit consume breakpoints y layout del Responsive Kit). Los chunks de los dos kits se mantienen fuera del precache de la PWA salvo el *shell*; el presupuesto de `starter-kit` es ≤ 70 KB gzip con las recetas CSS cargadas por demanda.
+
+### 34.2 Riesgos y mitigaciones
+
+| Riesgo | Mitigación |
+| --- | --- |
+| El Starter Kit solo es tan bueno como las contribuciones: choques de nombres o valores | `provides`/`requires`, informe de colisiones con procedencia, elección explícita de cuál prevalece |
+| Contribuciones obsoletas respecto a la herramienta de origen | Instantáneas por defecto (reproducibles), enlace vivo opcional con indicador «desactualizado» |
+| La conversión *desktop-first* → *mobile-first* altera la cascada | Solo conversión automática en casos demostrablemente equivalentes, verificación de equivalencia y revisión manual del resto |
+| Las previsualizaciones con iframes son pesadas | Máximo 4 frames, actualización por mensajes con *debounce*, *throttling* en dispositivos lentos |
+| Las condiciones de tipo no se pueden forzar en el navegador | Simulación por reescritura solo en la vista previa y aviso de que es una simulación |
+| El alcance crece (41 herramientas, dos kits que dependen de muchas) | Orden 12.0 → 12b, DoD estricto, fijación de contribuciones en snapshot tests y plantilla `pnpm new:tool` actualizada con `contribution` |
+| Duplicación con `layout`, `container-queries`, `smacss` y `css-converter` | Los kits **reutilizan** su lógica en `lib/`, sin reimplementarla; la matriz 32.2 define la frontera |
+
+### 34.3 Decisiones que conviene confirmar
+
+1. **Enlace vivo de ranuras** (además de las instantáneas): ¿lo quieres desde la primera versión o solo instantáneas?
+2. **Alcance de las recetas** (10 componentes, sin JavaScript): ¿añadir o quitar alguno (por ejemplo, *tooltip* o *breadcrumb*)?
+3. **Objetivo `tailwind4` del Starter Kit:** ¿solo `@theme` y capas base, o también componentes con `@apply`?
+4. **Asistente de breakpoints por contenido (33.5):** ¿dentro de la Etapa 12a o aplazado a una versión posterior?
+5. **Posición de los kits en la interfaz:** ¿una sección «Kits» destacada en el catálogo y en el *sidebar*, o integrados dentro de «Código»?
+
+## 35. Kit integrador 3: Form Designer (diseñador de formularios HTML)
+
+**Ruta:** `/tools/form-builder` · **id:** `form-builder` · **Categoría:** `kits` · **Etapa:** 13 · **Móvil:** usable (el lienzo se adapta; se recomienda tablet o escritorio para maquetar) · **Compartir enlace:** modelo comprimido si cabe en 8.000 caracteres; si no, archivo `.frontkit-form.json`
+
+Se aplican todas las reglas anteriores. Eleva el catálogo a **42 herramientas**. Es el tercer kit integrador: reutiliza los tokens, los breakpoints y las contribuciones del proyecto activo (sección 32.2), el motor de auditoría (30.9), el limpiador de HTML (31), el editor de CSS de Monaco y los generadores de datos.
+
+### 35.1 Propósito y principios
+
+Construir visualmente **formularios HTML accesibles, responsive y totalmente personalizables en CSS**, y exportarlos como HTML semántico, CSS (o Tailwind), JavaScript opcional de validación y esquemas de validación para el servidor.
+
+- **Accesibilidad como requisito del modelo, no como revisión posterior:** el modelo de datos no permite campos sin etiqueta, ids duplicados ni grupos de opciones sin `<fieldset>`/`<legend>`.
+- **HTML nativo primero:** se usan los tipos de `<input>`, la validación de restricciones del navegador y `autocomplete`; el JavaScript es **mejora progresiva** (sin JS el formulario sigue funcionando y siendo válido).
+- **Responsive por contenedor:** los formularios viven en tarjetas, diálogos y barras laterales, así que el diseño reacciona por defecto al **ancho del propio formulario** (`@container`), con opción de usar *media queries* con los breakpoints del proyecto.
+- **CSS ajustable en dos niveles:** variables de diseño con controles visuales y un **editor de CSS avanzado** con capa de personalización preservada.
+- **Sin backend:** FrontKit no recibe ni envía datos. El formulario exportado lleva el `action` que el usuario indique; la vista previa **no envía nada**.
+- **Ida y vuelta:** el modelo se exporta/importa como JSON y se puede **importar un formulario HTML existente**.
+
+### 35.2 Cambios transversales
+
+- **Registro:** `contributes: ['component']` (el formulario se aporta al Starter Kit) y nuevo `ContributionKind` `'form'`.
+- **IndexedDB:** nuevo *object store* `forms` (`{ id, name, schemaVersion, updatedAt, model }`) con **migración de la versión de la base de datos**, lista «Mis formularios» (crear, duplicar, renombrar, eliminar, exportar/importar) y límite de 1 MB por formulario; entra en el backup.
+- **Librería interna `lib/forms/`:** modelo y esquema valibot, serializadores (HTML, CSS, Tailwind, SCSS), generador de JavaScript, generadores de esquemas, importador de HTML y reglas de auditoría del modelo. Lógica pura y testeable.
+- **Presupuesto:** chunk ≤ 110 KB gzip (excepción documentada, ampliación de 16.4); el editor de CSS reutiliza el chunk de Monaco y los esquemas/plantillas se cargan bajo demanda.
+
+### 35.3 Modelo de datos (`FormModel`)
+
+```ts
+interface FormModel {
+  schemaVersion: number;
+  meta: { name: string; action: string; method: 'get' | 'post' | 'dialog'; enctype?: string;
+          autocomplete: 'on' | 'off'; novalidate: boolean; target?: string; lang: string };
+  nodes: FormNode[];                         // árbol ordenado
+  steps?: StepDef[];                         // formulario por pasos (opcional)
+  rules: ConditionalRule[];                  // mostrar/ocultar/requerir según valores
+  validation: ValidationConfig;
+  layout: LayoutConfig;                      // base de respuesta, rejilla, etiquetas
+  style: StyleConfig;                        // tokens + preajuste + CSS personalizado
+  naming: { prefix: string; bem: boolean };
+}
+
+type FormNode = FieldNode | ChoiceGroupNode | GroupNode | RowNode | StaticNode | ActionsNode;
+```
+
+- **`FieldNode`:** `id`, `name`, `control` (`input | textarea | select | output | …`), `type`, `label` (obligatorio), `hint`, `placeholder`, `defaultValue`, `required`, `disabled`, `readonly`, `autocomplete` (token estándar), `inputmode`, `enterkeyhint`, `min/max/step`, `minlength/maxlength`, `pattern` y `patternMessage`, `multiple`, `accept`, `list` (opciones de `<datalist>`), `rows`, `spellcheck`, `autocapitalize`, `span` por contenedor/breakpoint, `labelPosition`, `className` extra y `data-*` permitidos.
+- **`ChoiceGroupNode`:** `kind` (`radio | checkbox | select | switch | segmented | rating`), `legend`, `options[]` (`label`, `value`, `disabled`, `checked`, `group`), `layout` (vertical, horizontal, rejilla de N columnas).
+- **`GroupNode`:** `<fieldset>` con `<legend>` obligatoria (puede ocultarse visualmente, nunca eliminarse).
+- **`RowNode`:** fila de maquetación con hijos y reparto de columnas.
+- **`StaticNode`:** título, párrafo, separador, aviso (`role='note'`).
+- **`ActionsNode`:** botones `submit`, `reset`, `button` con alineación y, opcionalmente, barra de acciones fija en pantallas pequeñas.
+- **Validaciones del modelo (siempre activas):** `id` y `name` únicos, etiqueta presente, `legend` en grupos, `autocomplete` válido para el tipo, rangos coherentes (`min ≤ max`), `pattern` compilable, `action` con esquema permitido (`https:` o ruta relativa; nunca `javascript:`).
+
+### 35.4 Catálogo de campos y plantillas
+
+**Paleta del diseñador** (con búsqueda y alta por teclado):
+
+| Grupo | Elementos |
+| --- | --- |
+| Texto | Texto, área de texto, correo, teléfono, URL, contraseña (con botón mostrar/ocultar opcional), búsqueda, código de un solo uso (`autocomplete='one-time-code'`, `inputmode='numeric'`) |
+| Números | Número, rango (`range` con `<output>`), moneda |
+| Fecha y hora | `date`, `time`, `datetime-local`, `month`, `week` |
+| Selección | Lista desplegable (con `optgroup` y múltiple), `datalist`, radios, casillas, **interruptor** (`role='switch'`), **control segmentado** (radios estilizados), **valoración** (radios con estrellas) |
+| Archivos y otros | Archivo (con zona de arrastre estilizada sobre el `<input type='file'>` nativo), color, campo oculto, `<output>` calculado |
+| Estructura | Grupo (`fieldset`), fila, paso, título, texto, separador, aviso |
+| Acciones | Enviar, restablecer, botón, grupo de acciones |
+
+**Catálogo de `autocomplete`:** lista de tokens estándar con ayuda (por ejemplo `given-name`, `family-name`, `email`, `tel`, `street-address`, `postal-code`, `bday`, `new-password`, `current-password`, `one-time-code`), sugerencia automática según etiqueta y tipo (criterio WCAG 1.3.5) y aviso al usar `autocomplete='off'` de forma indebida.
+
+**Biblioteca de patrones** de validación editables (formato, no verificación): código postal español (5 dígitos), teléfono español, URL, usuario, hora y fecha. Para documentos como DNI/NIE o IBAN solo se valida el **formato**, con la nota de que la comprobación real corresponde al servidor. **No se imponen reglas de composición de contraseñas** (se recomienda longitud mínima y `autocomplete`).
+
+**Plantillas** (redactadas en español y con i18n): Contacto, Inicio de sesión, Registro, Recuperar contraseña, Newsletter, Dirección de envío (con provincias y código postal), Reserva (fechas y personas), Solicitud de empleo (con archivo), Encuesta/NPS (valoración), Preferencias (interruptores), Búsqueda con filtros, Comentarios/feedback y Pago. En **Pago** solo se dibuja la maqueta con los `autocomplete='cc-*'` y un aviso visible: los datos de tarjeta deben gestionarse con los campos alojados del proveedor de pagos; FrontKit no sustituye esa integración.
+
+### 35.5 Maquetación y diseño responsive
+
+**Base de respuesta (`layout.basis`):**
+
+- **`container` (por defecto):** el formulario declara `container-type: inline-size` y se adapta con `@container` a su **propio ancho**. Umbrales editables (por defecto `xs < 24rem`, `sm ≥ 24rem`, `md ≥ 36rem`, `lg ≥ 48rem`). Sin soporte de contenedores (`@supports not (container-type: inline-size)`) el formulario **degrada a una columna**, que sigue siendo plenamente usable.
+- **`viewport`:** *media queries* `min-width` con los **breakpoints del proyecto activo** (sección 33.2) o un preajuste; para formularios a pantalla completa.
+
+**Rejilla:** CSS Grid de 12 columnas (configurable a 6, 8 o 12), con `gap` en filas y columnas y **`span` por campo y por umbral** (1–12, o `auto`/`full`). Cada campo muestra «definido aquí / heredado» (como en 33.3) y puede **cambiar de orden** y **ocultarse** por umbral; si es obligatorio, **no se permite ocultarlo** y se avisa.
+
+**Etiquetas (`labelPosition`, por umbral):**
+
+| Opción | Comportamiento y notas |
+| --- | --- |
+| Arriba (por defecto) | La más legible y accesible |
+| A la izquierda | En estrecho **colapsa automáticamente a «arriba»** |
+| Flotante | Opción con **aviso de accesibilidad**: depende de `:placeholder-shown` y de `placeholder=' '`; la etiqueta nunca sustituye a la real, nunca queda por debajo de 12 px y se desactiva con `forced-colors` ⚠️ |
+| Oculta visualmente | Solo si hay otra señal visible (icono con nombre accesible); se avisa |
+
+**Otros ajustes de maquetación:** densidad (`compacta`, `cómoda`, `amplia`), anchura máxima del formulario, alineación y distribución de la barra de acciones (izquierda, derecha, extremos, ancho completo), **barra de acciones fija** opcional en pantallas pequeñas (con margen de seguridad `env(safe-area-inset-bottom)` para no tapar contenido) y filas que **se apilan** por debajo de un umbral.
+
+**Previsualización responsive:** pestaña con **contenedor redimensionable** (arrastre y teclado ±1/±10 px, `role='separator'`) y, en modo viewport, **1–4 *frames* en iframes** reutilizando la infraestructura del Responsive Kit (33.3). Se muestran los umbrales activos y se puede simular `prefers-color-scheme`, `forced-colors` y `prefers-reduced-motion` (reescritura de condiciones, 33.3).
+
+### 35.6 Sistema de estilo y ajuste del CSS
+
+**Nivel 1 — Variables de diseño con controles visuales.** Todo el aspecto sale de custom properties de un único ámbito (`.form`), editables en paneles agrupados (con unidades `rem`/`px`, selector de color con comprobación de contraste y botón de restablecer por valor):
+
+| Grupo | Variables (ejemplos) |
+| --- | --- |
+| Tipografía | `--form-font-family`, `--form-font-size`, `--label-size`, `--label-weight`, `--label-color`, `--hint-size`, `--hint-color` |
+| Espaciado | `--form-gap`, `--field-gap`, `--control-padding-x`, `--control-padding-y`, `--control-height` |
+| Controles | `--control-bg`, `--control-fg`, `--control-border-width`, `--control-border-color`, `--control-border-color-hover`, `--control-radius`, `--control-shadow`, `--placeholder-color` |
+| Foco | `--focus-ring-width`, `--focus-ring-color`, `--focus-ring-offset` |
+| Estados | `--error-color`, `--error-bg`, `--success-color`, `--disabled-opacity`, `--required-marker` |
+| Opciones | `--choice-size`, `--choice-checked-bg`, `--switch-width`, `--rating-color` |
+| Movimiento | `--transition-duration`, `--transition-timing` (con `prefers-reduced-motion`) |
+
+- **Tema:** claro, oscuro y automático mediante `color-scheme` y variantes de tokens; `forced-colors` soportado.
+- **Contraste en vivo:** texto frente a fondo (WCAG 1.4.3), **borde del control frente al fondo ≥ 3:1** (1.4.11), anillo de foco y mensajes de error; con APCA opcional. No se permite exportar un preajuste «Alto contraste» que incumpla sus propias garantías.
+- **Preajustes de estilo** (redactados desde cero): Mínimo, Contorno, Relleno, Subrayado, Redondeado (píldora), Suave, Brutalista, Compacto, Alto contraste y Oscuro.
+- **Importar del proyecto:** «Usar tokens del proyecto» enlaza `--control-radius`, `--focus-ring-color`, sombras, colores y fuentes con los tokens de `tokens`, `border`, `shadow`, `gradient` y `type-scale` (32.2); si faltan, se usan los valores del preajuste.
+
+**Nivel 2 — Editor de CSS avanzado.**
+
+- Monaco (diferido) con **CSS generado en solo lectura** (se regenera) y una **capa de personalización del usuario** (`@layer form-custom`) que **se conserva** al cambiar el modelo y gana siempre por orden de capas.
+- Validación con `css-ast`, autocompletado de las variables y clases BEM disponibles, avisos de selectores que no existen en el HTML generado y de especificidad alta, y vista previa en vivo.
+- **Estilos por elemento:** al seleccionar un campo se pueden añadir variantes (`.field--lg`, `.field--inline`), clases propias y valores locales de variables (`--control-radius` solo para ese campo).
+
+**Arquitectura del CSS generado:**
+
+```css
+@layer form-base, form-layout, form-theme, form-custom;
+/* form-base: reseteo local, controles, opciones, estados */
+/* form-layout: rejilla, filas, etiquetas, acciones, @container */
+/* form-theme: variables del preajuste y de los temas */
+/* form-custom: personalización del usuario */
+```
+
+- Nomenclatura **BEM** con prefijo configurable: `.form`, `.form__row`, `.form__actions`, `.form__summary`, `.form__step`, `.field`, `.field__label`, `.field__control`, `.field__hint`, `.field__error`, `.field--invalid`, `.choice`, `.choice__input`, `.choice__label`, `.switch`, `.rating`.
+- **Estados modernos con respaldo:** `:user-invalid` para marcar errores solo tras la interacción ⚠️ (con respaldo de la clase `.is-invalid` y `[aria-invalid='true']` que pone el JavaScript opcional), `:focus-visible`, `:disabled`, `:required`, `:placeholder-shown` y `:has()` para el estado del campo ⚠️ verificar compatibilidad con `CSS.supports`.
+- **Controles nativos personalizados sin sustituirlos:** casillas, radios e interruptores usan `appearance: none` **sobre el `<input>` real** (se conservan teclado, foco y formularios nativos); `accent-color` como opción simple; marcas de obligatorio con texto («obligatorio») y no solo con color.
+- En la salida con integración al Starter Kit, las capas se reubican dentro de `components` (32.3).
+
+### 35.7 Interfaz del diseñador
+
+**Pestañas principales:** **Constructor** · **Estilo** · **Código** · **Vista previa** · **Auditoría**.
+
+- **Paleta** (izquierda), **lienzo** (centro) e **inspector** (derecha, con pestañas *Campo*, *Validación*, *Diseño*, *Condiciones*, *Estilo* y *Accesibilidad*). Además, un **esquema en árbol** (`role='tree'`) para navegar por la estructura.
+- **Lienzo visual:** el formulario real renderizado, con superposición de selección. Se añaden campos **arrastrando desde la paleta o con teclado** (menú «Añadir campo aquí», Enter), se reordenan con arrastre o **Alt+↑/↓/←/→**, se duplican, agrupan y eliminan (Supr) con deshacer/rehacer (`useHistory`).
+- **Edición rápida:** doble clic en una etiqueta para renombrarla, pegado de **opciones en lote** (una por línea, o CSV) y generación automática de `id`/`name` a partir de la etiqueta (estable al renombrar).
+- **Vista previa real** (iframe `sandbox='allow-scripts'` **sin `allow-forms` ni `allow-same-origin`**): el formulario funciona, valida y muestra errores, pero **no puede enviarse**; un botón «Rellenar con datos de ejemplo» usa `mock-data`. El puente de actualización usa nonce como en 33.3.
+- **Responsive:** conmutador de ancho/umbral en la barra del lienzo (33.3 y 35.5).
+- **Atajos:** Ctrl/Cmd+K para añadir campo, Ctrl/Cmd+D duplicar, Ctrl/Cmd+Z/Shift+Z, Ctrl/Cmd+S guardar.
+
+### 35.8 Validación, lógica condicional y pasos
+
+**Validación:**
+
+- **Modos:** `native` (solo restricciones HTML: `required`, `type`, `min/max`, `minlength`, `maxlength`, `pattern`, `step`) y `enhanced` (JavaScript opcional). Eventos de validación: `submit`, `blur` o `input`; por defecto, al enviar y luego en `blur`.
+- **Mensajes propios** en el idioma del formulario (plantillas con parámetros como `{min}`), aplicados con `setCustomValidity`; por defecto, español.
+- **Patrón de error accesible (modo `enhanced`):** `aria-invalid`, mensaje enlazado con `aria-describedby`, **resumen de errores** al enviar con enlaces a cada campo y **foco al resumen** (`role='alert'` o foco programático), anuncio *polite* en línea, sin `alert()`.
+- **Anti-spam sin CAPTCHA:** campo trampa (*honeypot*) fuera de pantalla con `tabindex='-1'` y etiqueta visible solo para lectores si procede, y comprobación de tiempo mínimo opcionales. Se documenta que el servidor debe validar siempre y que la autenticación accesible (WCAG 3.3.8) desaconseja pruebas cognitivas ⚠️.
+
+**Lógica condicional (`rules`):** reglas «si el campo A `=`/`≠`/`contiene`/`está vacío`… entonces **mostrar**, **ocultar**, **requerir**, **habilitar** o **deshabilitar** B». Es **mejora progresiva**: sin JavaScript, todos los campos permanecen visibles y válidos; con JavaScript, los ocultos se marcan con `hidden`, se **excluyen del envío** y de la validación, y los obligatorios que se ocultan dejan de serlo. Se detectan ciclos y referencias rotas en el modelo.
+
+**Formularios por pasos:** cada paso es un `<fieldset>` dentro del mismo `<form>`; el JavaScript añade navegación (Anterior/Siguiente), **indicador de progreso accesible** (`<ol>` con `aria-current='step'`), validación por paso, gestión del foco al título del paso y resumen final opcional. Sin JavaScript se muestran todos los pasos apilados.
+
+**JavaScript generado (opcional):** un único módulo ES **sin dependencias**, objetivo ≤ 3 KB gzip, sin atributos `on*` ni *inline handlers* (compatible con CSP estrictas), delegación de eventos y *feature detection*. Se ofrece como archivo `.js` o bloque `<script type='module'>`. Incluye únicamente los módulos usados (validación, condiciones, pasos, mostrar/ocultar contraseña, contador de caracteres).
+
+### 35.9 Salidas de código
+
+Pestaña **Código** con resaltado, copiar, descargar y contadores. Todas las salidas parten del mismo `FormModel` mediante funciones puras.
+
+| Salida | Contenido |
+| --- | --- |
+| **HTML** | Formulario semántico: `<form>` con `action`, `method`, `novalidate` según el modo; `<label for>` asociada, `<fieldset>`/`<legend>`, `aria-describedby` hacia pistas y errores, `autocomplete`, `inputmode`, atributos de validación, resumen de errores y regiones de pasos. Opciones: solo el `<form>` o página completa de ejemplo, sangría 2/4 o minificado, atributos escapados siempre |
+| **CSS** | Las cuatro capas de 35.6 (base, layout, theme, custom), en un archivo o por capas, minificable con el motor de `css-minifier` |
+| **Tailwind v4** | HTML con utilidades (`grid grid-cols-1 @md:grid-cols-12 gap-4`, `@md:col-span-6`, `focus-visible:outline-2`…) apoyado en `lib/tailwind`, más un bloque `@theme` con los tokens; lo que no tiene utilidad se emite como valor arbitrario ⚠️ verificar variantes `@container` en la versión fijada |
+| **SCSS** | Variables y parciales, obtenidos con el motor de `css-converter` (28.1) |
+| **JavaScript** | Módulo opcional de 35.8, solo con lo necesario |
+| **Marcado de framework** | **React (TSX)**, **Vue (SFC)** y **Svelte** con el formulario como componente de **marcado sin estado** (formulario no controlado que lee `FormData`), con tipos `FormValues` y manejador de envío vacío para que el usuario lo conecte |
+| **Tipos y esquemas de servidor** | **Interfaz TypeScript** de los valores, **esquema `valibot`**, **esquema `zod`** y **JSON Schema** (2020-12 ⚠️) derivados del modelo (tipos, obligatoriedad, `min/max`, longitudes, `pattern`, `enum` a partir de opciones, formatos de correo/URL/fecha). Aviso visible: **la validación del cliente no sustituye a la del servidor** |
+| **Modelo** | `.frontkit-form.json` para guardar, compartir y reimportar |
+| **Contribución** | Componente `form` (CSS y tokens) para el Starter Kit (sección 32) |
+
+- **Enlaces con otras herramientas:** «Enviar a Auditoría» (30.9), «Minificar» (14), «Convertir a BEM/SMACSS» (28), «Usar datos de Mock Data» para la vista previa y «Usar breakpoints del proyecto».
+- **Descarga:** archivos individuales o ZIP (`lib/zip`) con `form.html`, `form.css`, `form.js`, `schema.*` y `README.md`.
+
+### 35.10 Importar un formulario HTML existente
+
+- **Entrada:** pegado o archivo `.html`. El código pasa antes por `html-cleaner` (31) con el preajuste «mínimo seguro» (se eliminan scripts y atributos peligrosos); los `<form>` se extraen por selector.
+- **Interpretación:** controles estándar, `label` (por `for` o por envoltorio), `fieldset`/`legend`, `select`/`optgroup`, `datalist`, radios y casillas agrupados por `name`, botones, atributos de validación, `autocomplete` y ayudas. Un informe lista lo **entendido, lo aproximado y lo no reconocido** (los bloques no reconocidos se conservan como contenido estático *crudo* saneado).
+- **No se importan** scripts ni estilos en línea; las clases se conservan como `className` y se avisa de la pérdida de estilo.
+- **Vista previa de importación** antes de aplicar, con la opción de abrirlo como un formulario nuevo.
+- **Pruebas:** estabilidad **HTML → modelo → HTML** en un corpus de formularios reales (contacto, registro, Bootstrap, Material, Gutenberg).
+
+### 35.11 Auditoría de accesibilidad y calidad del formulario
+
+Dos niveles, siempre disponibles y visibles en el inspector:
+
+1. **Reglas sobre el modelo (instantáneas, sin ejecutar nada):**
+   - Etiqueta ausente o solo con `placeholder`; ids o nombres duplicados; `legend` ausente.
+   - Indicador de obligatorio solo por color; falta de nota «los campos marcados son obligatorios».
+   - Campos de datos personales sin `autocomplete` (WCAG 1.3.5); `type` incoherente (correo con `type='text'`); `inputmode` recomendable.
+   - `pattern` sin mensaje; `maxlength` que trunca datos sin aviso; `autocomplete='off'` en contraseñas; bloqueo de pegado.
+   - Objetivos táctiles < 24 px; contraste de texto, bordes de control (3:1) y foco; etiqueta flotante con mal contraste; ocultar campos obligatorios en pantallas pequeñas.
+   - Listas desplegables con muchas opciones (se sugiere `datalist` o búsqueda), campos de fecha divididos, y mensajes de error genéricos («inválido»).
+2. **Auditoría completa con `axe-core`** (motor de 30.9, aislado) sobre el HTML generado en claro/oscuro y a tres anchos, con resultados enlazados al campo del lienzo y su corrección sugerida. Sin puntuación inventada.
+
+Cada regla tiene gravedad, explicación en español y, cuando es posible, un botón **«Corregir»** que aplica el cambio al modelo (por ejemplo, añadir el `autocomplete` adecuado).
+
+### 35.12 Seguridad y privacidad
+
+- Nada sale del navegador: **no hay envío real**, ni siquiera en la vista previa (sin `allow-forms` en el `sandbox`).
+- **Escapado estricto** de etiquetas, ayudas, opciones, valores por defecto y atributos al generar HTML, y validación de `action` (`https:` o ruta relativa; se rechazan `javascript:`, `data:` y similares) y de `target`.
+- Nunca `v-html` con contenido del usuario; el lienzo renderiza desde el modelo mediante componentes, no mediante cadenas HTML.
+- Aviso permanente sobre datos sensibles (pago, documentos de identidad): la herramienta solo define la maqueta y el formato.
+- Sin peticiones de red, sin telemetría; el CSS personalizado se analiza y se rechazan `@import` y `url()` remotos en la capa del usuario.
+
+### 35.13 Pruebas y Definition of Done del kit
+
+- **Lógica pura (`lib/forms/`):** *golden files* de HTML, CSS, Tailwind, SCSS, JS y esquemas por plantilla; validaciones del modelo; resolución de reglas condicionales (propiedad: sin ciclos, estado coherente para cualquier combinación de valores).
+- **Accesibilidad:** `axe` sobre el HTML de **cada plantilla y cada preajuste de estilo**, claro/oscuro, a 3 anchos de contenedor; pruebas de teclado del constructor (añadir, mover, eliminar y editar un campo **solo con teclado**).
+- **JavaScript generado (jsdom y Playwright):** mensajes y `aria-invalid`, resumen de errores con foco, ocultar/mostrar campos, exclusión de ocultos del envío, pasos con progreso, tamaño del módulo bajo el presupuesto, **funcionamiento sin JS**.
+- **Responsive (Playwright, Chromium/Firefox/WebKit):** el diseño cambia en los umbrales de contenedor esperados, el respaldo sin `@container` queda en una columna, la etiqueta a la izquierda colapsa a «arriba» en estrecho.
+- **Esquemas:** datos válidos e inválidos generados con `mock-data` son aceptados/rechazados como corresponde por valibot, zod y JSON Schema.
+- **Importación:** estabilidad HTML → modelo → HTML en el corpus; el informe clasifica correctamente lo no reconocido.
+- **Seguridad:** vectores de XSS en etiquetas, opciones y valores por defecto escapados; `action` peligrosos rechazados; el `sandbox` impide el envío (test e2e).
+- **Tailwind:** compilación real de las clases (sección 18.2).
+- **Rendimiento:** modelo de 200 campos con edición fluida (sin tareas largas > 200 ms); regresión visual por preajuste.
+- **DoD adicional:** (21) toda salida pasa `axe` sin infracciones serias; (22) las salidas funcionan **sin JavaScript** salvo las funciones explícitamente progresivas; (23) ninguna plantilla incluye datos reales ni dependencias remotas.
+
+### 35.14 Hoja de ruta, riesgos y decisiones
+
+**Etapa 13** (posterior a la Etapa 12; requiere la infraestructura 12.0 y el motor de auditoría de la Etapa 11):
+
+| Hito | Contenido | Criterio de salida |
+| --- | --- | --- |
+| 13.1 — Núcleo | `FormModel` y esquema, catálogo de campos, HTML y CSS en una columna, almacén `forms` con migración, plantillas básicas | Golden files; `axe` limpio en plantillas |
+| 13.2 — Responsive y estilo | Rejilla, umbrales por contenedor/viewport, etiquetas, variables con controles, preajustes de estilo y editor de CSS avanzado | Tests de umbrales en tres navegadores; contraste verificado |
+| 13.3 — Comportamiento | Validación, reglas condicionales, pasos y módulo JavaScript | Funciona sin JS; tamaño ≤ 3 KB gzip; foco y anuncios correctos |
+| 13.4 — Interoperabilidad | Importación de HTML, esquemas de servidor, marcado de framework, Tailwind/SCSS y contribución al Starter Kit | Estabilidad del *round-trip*; esquemas validados con datos de prueba |
+
+| Riesgo | Mitigación |
+| --- | --- |
+| El alcance es el mayor de todo el catálogo | Cuatro hitos con criterios de salida; el núcleo se entrega antes de la lógica condicional y de la importación |
+| Etiquetas flotantes y otros patrones con problemas de accesibilidad | Opciones marcadas con aviso, comprobaciones del modelo y auditoría con axe |
+| Importar HTML arbitrario es impreciso | Saneado previo, informe de lo no entendido, conservación de bloques crudos y *round-trip* probado |
+| Compatibilidad desigual de `@container`, `:user-invalid` y `:has()` | Respaldo a una columna, clase `.is-invalid`, detección con `CSS.supports` y avisos |
+| Se usa el formulario con datos sensibles creyendo que FrontKit los protege | Avisos explícitos y recordatorio de validación en servidor |
+| Duplicación con `layout`, `table-builder` y los kits anteriores | Reutilización de `lib/` y de la infraestructura de previsualización; frontera definida en 35.2 |
+
+**Decisiones que conviene confirmar:**
+
+1. **Base de respuesta por defecto:** ¿contenedor (propuesto) o viewport?
+2. **Etiquetas flotantes:** ¿se incluyen como opción avisada (propuesto) o se excluyen por accesibilidad?
+3. **Marcado de framework:** ¿React, Vue y Svelte desde la primera versión o solo HTML y uno de ellos?
+4. **Esquemas de servidor** (valibot, zod, JSON Schema): ¿los tres, o solo valibot y JSON Schema?
+5. **Plantilla de Pago:** ¿mantenerla solo como maqueta con aviso o retirarla?
+6. **Importación de HTML en la v1 del kit:** ¿en el hito 13.4 (propuesto) o aplazada?

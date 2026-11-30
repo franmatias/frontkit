@@ -37,6 +37,7 @@ const override = v.strictObject({ container: v.partial(container), items: v.reco
 const schema = v.strictObject({
   system: v.picklist(['flex', 'grid']), container,
   items: v.pipe(v.array(v.strictObject({ id: identifier, ...itemSettings.entries })), v.minLength(1), v.maxLength(24)),
+  projectWidths:v.optional(v.strictObject({sm:numberBetween(1,160000),md:numberBetween(1,160000),lg:numberBetween(1,160000)})),
   responsive: v.boolean(), overrides: v.partial(v.strictObject({ sm: override, md: override, lg: override })),
 })
 export type LayoutState = v.InferOutput<typeof schema>
@@ -127,7 +128,7 @@ function css(state: LayoutState) {
   return outputRules(state).map(({ bp, container, items }) => {
     const rules = [block('.container', container), ...items.map((item, i) => block('.item-' + (i + 1), item))].filter(Boolean).join('\n\n')
     if (!rules || bp === 'base') return rules
-    return '@media (min-width: ' + breakpoints[bp] + 'px) {\n' + rules.split('\n').map(line => line ? '  ' + line : line).join('\n') + '\n}'
+    return '@media (min-width: ' + (state.projectWidths?.[bp]??breakpoints[bp]) + 'px) {\n' + rules.split('\n').map(line => line ? '  ' + line : line).join('\n') + '\n}'
   }).filter(Boolean).join('\n\n')
 }
 function utility(key: string, value: string) {
@@ -149,7 +150,7 @@ function html(state: LayoutState, tailwind = false) {
   function classes(index?: number) {
     if (!tailwind) return index === undefined ? 'container' : rules.some(rule => Object.keys(rule.items[index]).length) ? 'item-' + (index + 1) : ''
     return rules.flatMap(rule => Object.entries(index === undefined ? rule.container : rule.items[index])
-      .map(([key, value]) => (rule.bp === 'base' ? '' : rule.bp + ':') + utility(key, value))).join(' ')
+      .map(([key, value]) => (rule.bp === 'base' ? '' : (state.projectWidths?'min-['+state.projectWidths[rule.bp]+'px]':rule.bp) + ':') + utility(key, value))).join(' ')
   }
   const attr = (value: string) => value ? ' class="' + value + '"' : ''
   return ['<div' + attr(classes()) + '>', ...state.items.map((item, i) => '  <div' + attr(classes(i)) + '>Elemento ' + item.id + '</div>'), '</div>'].join('\n')

@@ -1,6 +1,6 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
 
-export const stores = ['kv', 'toolStates', 'userPresets', 'projects', 'handoff', 'meta'] as const
+export const stores = ['kv', 'toolStates', 'userPresets', 'projects', 'designProjects', 'handoff', 'meta'] as const
 export type Store = (typeof stores)[number]
 export interface RecordValue {
   schemaVersion: number
@@ -12,6 +12,7 @@ interface Database extends DBSchema {
   kv: Entry
   toolStates: Entry
   userPresets: Entry
+  designProjects: Entry
   projects: Entry
   handoff: Entry
   meta: Entry
@@ -24,6 +25,7 @@ export const emptySnapshot = (): Snapshot => ({
   toolStates: Object.create(null),
   userPresets: Object.create(null),
   projects: Object.create(null),
+  designProjects: Object.create(null),
   handoff: Object.create(null),
   meta: Object.create(null),
 })
@@ -38,9 +40,9 @@ const failures = new EventTarget()
 
 export async function initStorage() {
   try {
-    database = await openDB<Database>('frontkit', 1, {
-      upgrade(db, oldVersion) {
-        if (oldVersion < 1) for (const store of stores) db.createObjectStore(store)
+    database = await openDB<Database>('frontkit', 2, {
+      upgrade(db) {
+        for (const store of stores) if (!db.objectStoreNames.contains(store)) db.createObjectStore(store)
       },
     })
   } catch {
@@ -152,6 +154,18 @@ export function writeRememberedInput(key: (typeof rememberedKeys)[number], state
   })
 }
 
+export function modifyDesignProject(key:string, apply:(current:unknown)=>unknown){
+  return enqueue(async()=>{
+    if(database){
+      const tx=database.transaction('designProjects','readwrite')
+      const previous=await tx.store.get(key)
+      const value=record(apply(previous?.state))
+      await tx.store.put(value,key)
+      await tx.done
+    }else memory.designProjects[key]=record(apply(memory.designProjects[key]?.state))
+    channel?.postMessage('change')
+  })
+}
 export const remove = (store: Store, key: string) => commit([{ store, key }])
 export const resetStorage = () => commit([], stores)
 export const clearToolStates = () => commit([], ['toolStates'])

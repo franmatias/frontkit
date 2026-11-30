@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {active as design} from '../../core/design-project'
 import { ref } from 'vue'
 import ToolWorkspace from '../../components/shared/ToolWorkspace.vue'
 import RangeField from '../../components/shared/RangeField.vue'
@@ -72,7 +73,7 @@ function sample(state:State){
 </script>
 <template>
   <ToolWorkspace :logic="logic">
-    <template #controls="{state,update}">
+    <template #controls="{state,update}"><label v-if="design?.points.length">Usar breakpoint del proyecto<select value="" @change="update(s=>{s.rules[0].min=Number(($event.target as HTMLSelectElement).value)})"><option disabled value="">Seleccionar punto</option><option v-for="p in design.points" :key="p.name" :value="p.min*(p.unit==='px'?1:16)" :disabled="p.min*(p.unit==='px'?1:16)>1200">{{p.name}} · {{p.min}}{{p.unit}}</option></select></label>
       <label>Modo<select :value="state.mode" @change="update(d=>{d.mode=setValue($event) as State['mode']})"><option value="query">Container Queries</option><option value="scope">@scope</option></select></label>
       <template v-if="state.mode==='query'">
         <label>Plantilla<select @change="update(d=>Object.assign(d,preset(setValue($event) as typeof presets[number])))"><option value="" disabled selected>Elige un ejemplo</option><option v-for="item in presets" :key="item">{{item}}</option></select></label>

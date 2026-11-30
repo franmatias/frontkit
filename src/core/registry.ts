@@ -1,7 +1,7 @@
 import { Regex, Braces, Type, Images, Workflow, Activity, Blend, Box, Code2, Layers3, LayoutGrid, Minimize2, Palette, ScanLine, SlidersHorizontal, SwatchBook } from 'lucide-vue-next'
 import type { Component } from 'vue'
 
-export type ToolCategory = 'code' | 'color-tokens' | 'layout' | 'effects' | 'animation' | 'optimization' | 'data' | 'typography' | 'assets' | 'html' | 'refactor'
+export type ToolCategory = 'code' | 'color-tokens' | 'layout' | 'effects' | 'animation' | 'optimization' | 'data' | 'typography' | 'assets' | 'html' | 'kits' | 'refactor'
 export type ToolStatus = 'available' | 'beta' | 'coming-soon'
 
 export interface ToolDefinition {
@@ -9,7 +9,7 @@ export interface ToolDefinition {
   category: ToolCategory
   tags: string[]
   icon: Component
-  phase: '1a' | '1b' | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11
+  phase: '1a' | '1b' | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
   status: ToolStatus
   todo?: boolean
   sensitive?: boolean
@@ -23,6 +23,8 @@ export interface ToolDefinition {
 }
 
 export const tools: ToolDefinition[] = [
+  {id:'starter-kit',category:'kits',icon:Layers3,phase:12,status:'beta',featured:true,supportsTailwind:true,supportsShareUrl:true,minViewport:'mobile',tags:['tools.starter-kit.tags.main'],component:()=>import('../tools/starter-kit/index.vue').then(m=>m.default)},
+  {id:'responsive-kit',category:'kits',icon:LayoutGrid,phase:12,status:'beta',featured:true,supportsTailwind:true,supportsShareUrl:true,minViewport:'mobile',tags:['tools.responsive-kit.tags.main'],component:()=>import('../tools/responsive-kit/index.vue').then(m=>m.default)},
   {
     id: 'playground', category: 'code', icon: Code2, phase: "1b",
     status: 'beta', featured: false,

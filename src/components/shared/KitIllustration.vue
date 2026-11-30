@@ -4,7 +4,7 @@ import type { Component } from 'vue'
 import type { ToolDefinition } from '../../core/registry'
 const props = defineProps<{ tool: ToolDefinition }>()
 const icons: Record<string, Component> = {
-  playground: Code2, 'regex-kit': Regex, gradient: PaintBucket, shadow: Layers3, border: RectangleHorizontal, layout: Grid2X2,
+  'responsive-kit': Grid2X2, 'starter-kit': Layers3, playground: Code2, 'regex-kit': Regex, gradient: PaintBucket, shadow: Layers3, border: RectangleHorizontal, layout: Grid2X2,
   palette: SwatchBook, tokens: Braces, transform: Move, filter: ListFilter, animation: Activity,
   'css-minifier': FoldVertical, json: Braces, decoder: Binary, 'mock-data': ClipboardList,
   lorem: FileText, readability: BookOpenText, 'fluid-type': Type, 'type-scale': Type, 'font-pairing': BookOpenText,
@@ -15,7 +15,7 @@ const icons: Record<string, Component> = {
 }
 const accents: Record<ToolDefinition['category'], Component> = {
   code: Braces, 'color-tokens': Pipette, effects: Sparkles, layout: Grid2X2, animation: Activity,
-  optimization: FoldVertical, data: Binary, typography: Type, assets: Image, html: FileSearch, refactor: Combine,
+  optimization: FoldVertical, data: Binary, typography: Type, assets: Image, html: FileSearch, refactor: Combine, kits: Layers3,
 }
 </script>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="S extends object">
+import { active,changeProject } from '../../core/design-project'
 import { Link2, Redo2, RotateCcw, Shuffle, Star, Undo2 } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -14,6 +15,7 @@ import CodeOutputPanel from './CodeOutputPanel.vue'
 
 const props = defineProps<{ logic: ToolLogic<S>; supported?: (state: S) => boolean; previewBackground?: boolean }>()
 defineSlots<{
+  toolbar(props: { state: S; update: (apply: (draft: S) => void, group?: string) => void }): unknown
   controls(props: { state: S; update: (apply: (draft: S) => void, group?: string) => void }): unknown
   preview(props: { state: S; update: (apply: (draft: S) => void, group?: string) => void }): unknown
 }>()
@@ -78,6 +80,12 @@ async function deletePreset(item: Preset<S>) {
     await refreshPresets()
   } catch { /* Storage announces write failures. */ }
 }
+const projectNotice=ref('')
+async function addSnapshot(){
+  try {const target=active.value,entries=props.logic.contribution?.(state.value);if(!target||!entries)return
+  await changeProject(target.id,p=>({...p,contributions:[...p.contributions.filter(c=>c.tool!==id),...entries]}));projectNotice.value='Instantánea guardada en '+active.value?.name}
+  catch(e){projectNotice.value=e instanceof Error?e.message:'No se pudo guardar.'}
+}
 function reset() {
   if (confirm(t('tool.confirmReset'))) replace(props.logic.defaultState())
 }
@@ -133,8 +141,11 @@ onUnmounted(() => {
       <button class="icon-btn" type="button" :disabled="!canUndo" :aria-label="t('tool.undo')" @click="changeHistory(true)"><Undo2 :size="18" /></button>
       <button class="icon-btn" type="button" :disabled="!canRedo" :aria-label="t('tool.redo')" @click="changeHistory(false)"><Redo2 :size="18" /></button>
       <button class="icon-btn" type="button" :disabled="!ready" :aria-label="t('app.reset')" @click="reset"><RotateCcw :size="17" /></button>
+      <button v-if="active && logic.contribution" class="btn" @click="addSnapshot">Añadir al proyecto</button>
+      <small v-if="projectNotice" role="status">{{projectNotice}}</small>
       <button class="btn primary share-button" type="button" :disabled="!ready" @click="share"><Link2 :size="16" />{{ t('tool.share') }}</button>
     </div>
+    <slot v-if="ready" name="toolbar" :state="state" :update="update" />
     <div class="workspace-grid">
       <section class="panel tool-controls">
         <h2>{{ t('tool.controls') }}</h2>

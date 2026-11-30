@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {active as design} from '../../core/design-project'
 import { ArrowRight, Grip, MoveDiagonal } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -17,6 +18,8 @@ const viewport = ref('full')
 const sizes: Record<string, number | undefined> = { full: undefined, mobile: 375, compact: 640, tablet: 768, desktop: 1024 }
 const viewportBreakpoints: Record<string, Breakpoint> = { full: 'base', mobile: 'base', compact: 'sm', tablet: 'md', desktop: 'lg' }
 const target = (state: LayoutState) => state.responsive ? viewportBreakpoints[viewport.value] : 'base'
+function viewportSize(s:LayoutState){const bp=target(s);return bp!=='base'&&s.projectWidths?s.projectWidths[bp]:sizes[viewport.value]}
+function usePoints(s:LayoutState){const points=design.value?.points??[];const widths=points.map(p=>p.min*(p.unit==='px'?1:16));if(widths.length>=3){s.projectWidths={sm:widths[0],md:widths[1],lg:widths[2]};s.responsive=true}}
 const settings = (state: LayoutState) => resolved(state, target(state))
 const selection = (state: LayoutState) => settings(state).items.find(item => item.id === selected.value) ?? settings(state).items[0]
 const brush = ref('main')
@@ -103,7 +106,7 @@ const flexNumbers = ['order', 'grow', 'shrink'] as const
 
 <template>
   <ToolWorkspace :logic="logic">
-    <template #controls="{ state, update }">
+    <template #controls="{ state, update }"><button v-if="design && design.points.length>=3" class="btn" @click="update(usePoints)">Usar los tres primeros breakpoints del proyecto</button>
       <div class="field-grid">
         <label>{{ label('system') }}
           <select :value="state.system" @change="update(d => { d.system = value($event) === 'flex' ? 'flex' : 'grid' })">
@@ -239,7 +242,7 @@ const flexNumbers = ['order', 'grow', 'shrink'] as const
             :style="{transform: 'rotate(' + (directions.indexOf(settings(state).container.direction) * 180 + (settings(state).container.direction.startsWith('column') ? 90 : 0)) + 'deg)'}" />
         </div>
         <div class="canvas-scroll">
-          <div class="canvas" :style="[containerRules(state.system, settings(state).container), { width: sizes[viewport] ? sizes[viewport] + 'px' : '100%' }]">
+          <div class="canvas" :style="[containerRules(state.system, settings(state).container), { width: viewportSize(state) ? viewportSize(state) + 'px' : '100%' }]">
             <div v-for="(item, index) in settings(state).items" :key="item.id" class="tile"
               :style="itemRules(state.system, item)" @dragover.prevent @drop.prevent="update(d => move(d, dragItem, item.id))">
               <button type="button" class="tile-select" :aria-pressed="selection(state).id === item.id" draggable="true"

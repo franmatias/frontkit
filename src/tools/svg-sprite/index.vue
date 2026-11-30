@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue'
+import {active,contribute} from '../../core/design-project'
 import RefactorWorkspace from '../../components/shared/RefactorWorkspace.vue'
 import FileDropZone from '../../components/shared/FileDropZone.vue'
 import RangeField from '../../components/shared/RangeField.vue'
@@ -55,11 +56,12 @@ async function load(){
   }catch{notice.value='No se pudo abrir el conjunto.'}
 }
 async function copyIcon(id:string){copied.value=await copy(usage(id,accessible.value,external.value))?id:''}
+async function addSprite(){try{await contribute('svg-sprite','.icon {width:1em;height:1em;fill:currentColor}',{svg:sprite(icons.value)});notice.value='Sprite añadido al proyecto.'}catch(e){notice.value=String(e)}}
 function archive(){downloadBlob(zipFiles(iconFiles(icons.value)),'sprite-frontkit.zip')}
 </script>
 <template>
   <RefactorWorkspace id="svg-sprite" :outputs="outputs" :extensions="{typescript:'.d.ts'}">
-    <FileDropZone label="Iconos SVG" accept=".svg,image/svg+xml" multiple :disabled="worker.busy.value" @choose="select" />
+    <button v-if="active && icons.length" class="btn" @click="addSprite">Añadir sprite al proyecto</button><FileDropZone label="Iconos SVG" accept=".svg,image/svg+xml" multiple :disabled="worker.busy.value" @choose="select" />
     <label>Añadir código SVG<textarea v-model="text" rows="5" maxlength="2000000" spellcheck="false" /></label>
     <div class="actions">
       <button type="button" class="btn" :disabled="worker.busy.value||!text.trim()" @click="add">Añadir a la lista</button>

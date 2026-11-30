@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {receiveDesign} from '../../core/design-handoff'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RefactorPane from '../../components/shared/RefactorPane.vue'
@@ -9,8 +10,9 @@ import { categories, defaults, type Category } from './logic'
 import type { Job, Result } from './worker'
 
 type Draft = Exclude<Result, { error: unknown }>
-const css = ref(':root { --ink: #182b25; }\n.wrapper { display: grid; gap: 1rem; }\n.card { padding: 1rem; color: var(--ink); }\n.card:hover { color: green; }\n.is-open { display: block; }\n[data-theme="dark"] { color: white; }')
-const html = ref('')
+const incomingDesign=receiveDesign('smacss')
+const css = ref(incomingDesign?.css??':root { --ink: #182b25; }\n.wrapper { display: grid; gap: 1rem; }\n.card { padding: 1rem; color: var(--ink); }\n.card:hover { color: green; }\n.is-open { display: block; }\n[data-theme="dark"] { color: white; }')
+const html = ref(incomingDesign?.html??'')
 const options = reactive(defaults())
 const overrides = ref<Record<number, Category>>({})
 const review = ref<Draft>()

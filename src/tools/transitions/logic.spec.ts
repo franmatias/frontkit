@@ -2,8 +2,8 @@ import { expect,it } from 'vitest'
 import { css, defaults, tailwind } from './logic'
 it('keeps ordered transition lists and reduced motion',()=>{
   const state=defaults()
-  expect(css(state)).toContain('opacity 200ms ease-out 0ms, transform 200ms ease-out 0ms')
-  expect(tailwind(state)).toContain('transition-[opacity,transform]')
+  expect(css(state)).toMatch(/transform 1000ms cubic-bezier\([^)]+\) 0ms, background-color 1000ms/)
+  expect(tailwind(state)).toContain('transition-[transform,background-color]')
   expect(css(state)).toContain('prefers-reduced-motion')
 })
 it('exports timed scroll enhancements with a static fallback',()=>{

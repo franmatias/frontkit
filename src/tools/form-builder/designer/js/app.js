@@ -166,10 +166,12 @@
         const act = actionBtn.getAttribute('data-action');
         const uid = actionBtn.getAttribute('data-uid');
         const fields = FF.store.getState().project.fields;
-        const idx = fields.findIndex(function (f) { return f.uid === uid; });
+        const index = fields.findIndex(f => f.uid === uid);
+        const siblings = fields.filter(f => (f.parentUid || '') === (fields[index].parentUid || '') && f.step === fields[index].step);
+        const idx = siblings.findIndex(f => f.uid === uid);
 
-        if (act === 'up' && idx > 0) FF.store.moveField(uid, idx - 1);
-        else if (act === 'down' && idx < fields.length - 1) FF.store.moveField(uid, idx + 1);
+        if (act === 'up' && idx > 0) FF.store.moveField(uid, fields.indexOf(siblings[idx - 1]));
+        else if (act === 'down' && idx < siblings.length - 1) FF.store.moveField(uid, fields.indexOf(siblings[idx + 1]));
         else if (act === 'duplicate') { FF.store.duplicateField(uid); toast('Campo duplicado'); }
         else if (act === 'hide') { FF.store.toggleHideField(uid); toast('Visibilidad actualizada'); }
         else if (act === 'delete') { FF.store.deleteField(uid); toast('Campo eliminado'); }
@@ -236,20 +238,28 @@
         isAfter = (e.clientY - rect.top) > (rect.height / 2);
       }
 
+      const zone = e.target.closest('[data-group-target]');
+      if (zone) {
+        if (payload.kind === 'palette') FF.store.addField(payload.type, undefined, zone.dataset.groupTarget);
+        else FF.store.assignGroup(payload.uid, zone.dataset.groupTarget);
+        return;
+      }
       if (payload.kind === 'palette') {
         if (target) {
           const targetUid = target.getAttribute('data-field-uid');
           const fields = FF.store.getState().project.fields;
           let idx = fields.findIndex(function (f) { return f.uid === targetUid; });
           if (idx !== -1 && isAfter) idx += 1;
-          FF.store.addField(payload.type, idx === -1 ? undefined : idx);
+          FF.store.addField(payload.type, idx === -1 ? undefined : idx, fields.find(f => f.uid === targetUid)?.parentUid || '');
         } else {
-          FF.store.addField(payload.type);
+          FF.store.addField(payload.type, undefined, '');
         }
         toast('Campo añadido al formulario', 'success');
       } else if (payload.kind === 'canvas' && target) {
         const targetUid = target.getAttribute('data-field-uid');
         FF.store.reorderFieldRelative(payload.uid, targetUid, isAfter ? 'after' : 'before');
+      } else if (payload.kind === 'canvas') {
+        FF.store.assignGroup(payload.uid, '');
       }
     });
 
@@ -384,6 +394,10 @@
       const el = e.target;
       const field = FF.store.getSelectedField();
 
+      if (field && el.hasAttribute('data-parent-group')) {
+        if (isChangeEvent) FF.store.assignGroup(field.uid, el.value);
+        return;
+      }
       // Propiedad directa de campo
       if (el.hasAttribute('data-fprop') && field) {
         const prop = el.getAttribute('data-fprop');
@@ -549,6 +563,33 @@
       focused = !focused;
       renderLayout();
     });
+    for (const side of ['left','right']) {
+      const grip = document.getElementById('resize-' + side);
+      const panel = document.getElementById('panel-' + side);
+      const factor = side === 'left' ? 1 : -1;
+      const property = side === 'left' ? '--ui-left-w' : '--ui-right-w';
+      function resize(width) {
+        const next = Math.round(Math.max(192, Math.min(innerWidth * 0.32, width)));
+        document.getElementById('workspace').style.setProperty(property, next + 'px');
+      }
+      new ResizeObserver(() => {
+        grip.setAttribute('aria-valuenow', String(panel.clientWidth));
+        grip.setAttribute('aria-valuemax', String(Math.round(innerWidth * 0.32)));
+      }).observe(panel);
+      grip.addEventListener('keydown', e => {
+        if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+        e.preventDefault();
+        resize(panel.offsetWidth + (e.key === 'ArrowRight' ? 16 : -16) * factor);
+      });
+      grip.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        grip.setPointerCapture(e.pointerId);
+        const start = e.clientX, width = panel.offsetWidth;
+        grip.onpointermove = event => resize(width + (event.clientX - start) * factor);
+        grip.onlostpointercapture = () => { grip.onpointermove = null; };
+      });
+    }
     matchMedia('(max-width: 960px)').addEventListener('change', closeDrawers);
     renderLayout();
   }

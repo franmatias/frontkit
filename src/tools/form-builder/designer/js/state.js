@@ -159,6 +159,12 @@
     merged.fields = Array.isArray(raw.fields)
       ? raw.fields.map(function (f) { return FF.createField(f.type || 'text', f); })
       : [];
+    const groups = new Map(merged.fields.filter(FF.isContainer).map(group => [group.uid, group]));
+    for (const field of merged.fields) {
+      const group = groups.get(field.parentUid);
+      if (!group || FF.isContainer(field)) delete field.parentUid;
+      else field.step = group.step;
+    }
     return merged;
   }
 
@@ -243,11 +249,16 @@
       notify({ type: 'all' });
     },
 
-    addField: function (type, insertIndex) {
+    addField: function (type, insertIndex, parentUid) {
       pushHistory();
       const field = FF.createField(type, {
         step: state.project.formConfig.multiStep ? state.activeStep : 0
       });
+      const group = parentUid === undefined ? store.getSelectedField() : state.project.fields.find(f => f.uid === parentUid);
+      if (FF.isContainer(group) && !FF.isContainer(field)) {
+        field.parentUid = group.uid;
+        field.step = group.step;
+      }
       if (typeof insertIndex === 'number' && insertIndex >= 0 && insertIndex <= state.project.fields.length) {
         state.project.fields.splice(insertIndex, 0, field);
       } else {
@@ -276,7 +287,15 @@
       const field = state.project.fields.find(function (f) { return f.uid === uid; });
       if (!field) return;
       if (opts.recordHistory !== false) pushHistory();
+      const previousStep = field.step;
       mutatorFn(field);
+      if (FF.isContainer(field)) {
+        delete field.parentUid;
+        for (const child of state.project.fields.filter(f => f.parentUid === uid)) child.step = field.step;
+      } else {
+        if (field.step !== previousStep) delete field.parentUid;
+        for (const child of state.project.fields.filter(f => f.parentUid === uid)) delete child.parentUid;
+      }
       persistCurrent();
       notify({ type: opts.keepInspector ? 'canvas_and_code' : 'all' });
     },
@@ -289,7 +308,15 @@
       clone.uid = FF.generateUid();
       if (clone.name) clone.name = clone.name + '_copia';
       if (clone.id) clone.id = clone.id + '_copia';
-      state.project.fields.splice(idx + 1, 0, clone);
+      const children = state.project.fields.filter(f => f.parentUid === uid).map(f => {
+        const child = deepClone(f);
+        child.uid = FF.generateUid();
+        child.parentUid = clone.uid;
+        if (child.id) child.id += '_copia';
+        if (child.name) child.name += '_copia';
+        return child;
+      });
+      state.project.fields.splice(idx + 1, 0, clone, ...children);
       state.selectedFieldUid = clone.uid;
       persistCurrent();
       notify({ type: 'all' });
@@ -301,7 +328,8 @@
       if (idx === -1) return false;
       pushHistory();
       state.project.fields.splice(idx, 1);
-      if (state.selectedFieldUid === uid) {
+      state.project.fields = state.project.fields.filter(f => f.parentUid !== uid);
+      if (!store.getSelectedField()) {
         const next = state.project.fields[idx] || state.project.fields[idx - 1] || null;
         state.selectedFieldUid = next ? next.uid : null;
       }
@@ -331,6 +359,15 @@
       notify({ type: 'all' });
     },
 
+    assignGroup: function (uid, parentUid) {
+      const fields = state.project.fields;
+      const field = fields.find(f => f.uid === uid);
+      const group = fields.find(f => f.uid === parentUid);
+      if (!field || FF.isContainer(field) || (parentUid && !FF.isContainer(group))) return;
+      if ((field.parentUid || '') === (parentUid || '')) return;
+      store.updateField(uid, f => { f.parentUid = parentUid || ''; if (group) f.step = group.step; });
+    },
+
     reorderFieldRelative: function (dragUid, targetUid, position) {
       if (dragUid === targetUid) return;
       const fromIdx = state.project.fields.findIndex(function (f) { return f.uid === dragUid; });
@@ -338,6 +375,7 @@
       pushHistory();
       const item = state.project.fields.splice(fromIdx, 1)[0];
       let targetIdx = state.project.fields.findIndex(function (f) { return f.uid === targetUid; });
+      if (!FF.isContainer(item) && targetIdx !== -1) item.parentUid = state.project.fields[targetIdx].parentUid || '';
       if (targetIdx === -1) {
         state.project.fields.push(item);
       } else {

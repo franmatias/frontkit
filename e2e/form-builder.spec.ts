@@ -85,3 +85,36 @@ test('recupera espacio y sincroniza el tema sin modificar el formulario', async 
   await expect(frame.locator('#btn-export-modal')).toHaveCSS('background-color','rgb(157, 219, 245)')
   await expect(frame.locator('#code-viewer')).toHaveText(code!)
 })
+
+test('agrupa campos en el lienzo, la vista previa y el HTML exportado', async ({ page }) => {
+  await page.setViewportSize({ width: 1680, height: 1000 })
+  await page.goto('tools/form-builder')
+  const f = page.frameLocator('iframe[title^="FormForge"]')
+  const stage = f.locator('#canvas-stage')
+  await f.locator('[data-add-type=fieldset]').click()
+  await f.locator('[data-add-type=url]').click()
+  await expect(stage.locator('fieldset input[type=url]')).toHaveCount(1)
+  await f.locator('[data-add-type=group]').click()
+  await f.locator('[data-add-type=email]').dragTo(stage.locator('.ff-group-box .group-target'))
+  await expect(stage.locator('.ff-group-box input[type=email]')).toHaveCount(1)
+  await f.getByLabel('Grupo contenedor').selectOption({ index: 1 })
+  await expect(stage.locator('fieldset input[type=email]')).toHaveCount(1)
+  await page.reload()
+  await expect(stage.locator('fieldset input[type=url]')).toHaveCount(1)
+  await f.locator('#btn-preview').click()
+  await expect(f.locator('#modal-preview fieldset input[type=url]')).toBeVisible()
+  await f.locator('#modal-preview [data-close-modal]').first().click()
+  const source = await f.locator('#code-viewer').textContent()
+  expect(await page.evaluate(html => !!new DOMParser().parseFromString(html, 'text/html').querySelector('fieldset input[type=url]'),source ?? '')).toBe(true)
+  const width = await stage.evaluate(el => el.clientWidth)
+  await f.locator('#resize-right').focus()
+  await f.locator('#resize-right').press('ArrowRight')
+  expect(await stage.evaluate(el => el.clientWidth)).toBeGreaterThan(width)
+  for (const size of [1680,1280,1024,390]) {
+    await page.setViewportSize({width:size,height:900})
+    for (const selector of ['#panel-center','#canvas-stage','.code-tabs','.code-content-wrap']) {
+      const overflow = await f.locator(selector).evaluate(el => el.scrollWidth - el.clientWidth)
+      expect(overflow, `${selector} a ${size}px`).toBeLessThanOrEqual(1)
+    }
+  }
+})

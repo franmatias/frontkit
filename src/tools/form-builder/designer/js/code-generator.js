@@ -61,7 +61,7 @@
   }
 
   /** Genera el bloque HTML semántico de un campo individual */
-  function renderFieldHtml(field, p, design) {
+  function renderFieldHtml(field, p, design, contents = '') {
     if (field.hiddenInForm) return '';
 
     const colClass = p + '-col-' + (field.width || '100');
@@ -94,10 +94,10 @@
       return '      <div class="' + colClass + customClass + '"' + condAttrs + '>\n        <div id="' + id + '" class="' + p + '-info-box ' + p + '-info-' + escHtml(variant) + '" role="note">' + escHtml(field.content || field.label) + '</div>\n      </div>';
     }
     if (field.type === 'fieldset') {
-      return '      <fieldset id="' + id + '" class="' + p + '-fieldset ' + colClass + customClass + '"' + condAttrs + extraAttrs + '>\n        <legend>' + escHtml(field.legend || field.label) + '</legend>\n        ' + (field.helpText ? '<p class="' + p + '-help">' + escHtml(field.helpText) + '</p>\n      ' : '') + '</fieldset>';
+      return '      <fieldset id="' + id + '" class="' + p + '-fieldset ' + colClass + customClass + '"' + condAttrs + extraAttrs + '>\n        <legend>' + escHtml(field.legend || field.label) + '</legend>\n        ' + (field.helpText ? '<p class="' + p + '-help">' + escHtml(field.helpText) + '</p>\n      ' : '') + '<div class="' + p + '-grid">' + contents + '</div></fieldset>';
     }
     if (field.type === 'group') {
-      return '      <div id="' + id + '" class="' + p + '-group-box ' + colClass + customClass + '" role="group" aria-label="' + escHtml(field.label) + '"' + condAttrs + extraAttrs + '>\n        <strong>' + escHtml(field.label) + '</strong>' + (field.helpText ? '\n        <p class="' + p + '-help">' + escHtml(field.helpText) + '</p>' : '') + '\n      </div>';
+      return '      <div id="' + id + '" class="' + p + '-group-box ' + colClass + customClass + '" role="group" aria-label="' + escHtml(field.label) + '"' + condAttrs + extraAttrs + '>\n        <strong>' + escHtml(field.label) + '</strong>' + (field.helpText ? '\n        <p class="' + p + '-help">' + escHtml(field.helpText) + '</p>' : '') + '<div class="' + p + '-grid">' + contents + '</div></div>';
     }
 
     // Botones
@@ -265,7 +265,7 @@
 
       steps.forEach(function (st, stepIdx) {
         const stepFields = fields.filter(function (f) { return (f.step || 0) === stepIdx; });
-        const rendered = stepFields.map(function (f) { return renderFieldHtml(f, p, design); }).filter(Boolean).join('\n');
+        const rendered = FF.renderGrouped(stepFields, (f, contents) => renderFieldHtml(f, p, design, contents));
         bodyFieldsHtml += '    <!-- Paso ' + (stepIdx + 1) + ': ' + escHtml(st.title) + ' -->\n'
           + '    <section class="' + p + '-step-panel' + (stepIdx === 0 ? ' is-active' : '') + '" data-step-panel="' + stepIdx + '"' + (stepIdx > 0 ? ' hidden' : '') + '>\n'
           + '      <div class="' + p + '-grid">\n' + rendered + '\n      </div>\n'
@@ -278,7 +278,7 @@
         + '      <button type="button" class="' + p + '-btn ' + p + '-btn-primary ' + p + '-btn-' + design.buttonSize + '" data-step-next>Siguiente</button>\n'
         + '    </div>\n';
     } else {
-      const rendered = fields.map(function (f) { return renderFieldHtml(f, p, design); }).filter(Boolean).join('\n');
+      const rendered = FF.renderGrouped(fields, (f, contents) => renderFieldHtml(f, p, design, contents));
       bodyFieldsHtml = '    <div class="' + p + '-grid">\n' + rendered + '\n    </div>\n';
     }
 
@@ -661,7 +661,7 @@
       + '  }\n\n'
       + '  /* Validación individual de campo */\n'
       + '  function validateFieldWrapper(wrapper, data) {\n'
-      + '    if (wrapper.hidden) return true;\n'
+      + '    if (wrapper.closest("[data-cond-field][hidden]") || wrapper.hidden) return true;\n'
       + '    const name = wrapper.getAttribute("data-field-name");\n'
       + '    if (!name || !RULES[name]) return true;\n'
       + '    const rule = RULES[name];\n'

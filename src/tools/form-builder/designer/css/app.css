@@ -745,8 +745,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   z-index: 10;
 }
 
-.canvas-field-wrapper:hover .field-quick-bar,
-.canvas-field-wrapper.selected .field-quick-bar {
+.canvas-field-wrapper:hover > .field-quick-bar,
+.canvas-field-wrapper.selected > .field-quick-bar {
   display: inline-flex;
 }
 
@@ -1558,4 +1558,36 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 @media (max-width: 1150px) {
   .canvas-toolbar-left .canvas-meta, .canvas-toolbar-left .canvas-divider { display: none; }
+}
+
+/* Let the generated source and toolbar reflow with the canvas. */
+.code-toolbar, .code-tabs, .code-actions, .steps-bar, .steps-list {
+  flex-wrap: wrap;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.code-toolbar { padding-block: 4px; }
+.code-output, .code-output code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.canvas-stage, .canvas-viewport, .ff-grid > *, .ff-fieldset, .ff-group-box { min-width: 0; }
+.canvas-stage { overflow-wrap: anywhere; }
+.canvas-stage :is(input,select,textarea) { max-width: 100%; min-width: 0; }
+.panel-body, .canvas-stage, .code-content-wrap {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-border-strong) transparent;
+}
+.panel-left, .panel-right { position: relative; }
+.side-resizer {
+  position: absolute; inset-block: 0; width: 7px; z-index: 3;
+  cursor: col-resize; touch-action: none;
+}
+#resize-left { right: 0; }
+#resize-right { left: 0; }
+.side-resizer:hover, .side-resizer:focus-visible { background: var(--ui-accent-soft); outline: 1px solid var(--ui-accent); }
+.group-target { padding: .65rem; margin-top: .5rem; border: 1px dashed var(--ff-border); border-radius: .4rem; color: var(--ff-muted); font-size: .82rem; text-align: center; }
+.group-target:hover { border-color: var(--ff-primary); }
+.canvas-field-wrapper:not(.selected):has(.canvas-field-wrapper:hover) > .field-quick-bar { opacity: 0; visibility: hidden; }
+@media (max-width:960px) {
+  .side-resizer { display:none; }
+  .panel-left, .panel-right { position: fixed; }
 }

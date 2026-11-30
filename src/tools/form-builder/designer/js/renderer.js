@@ -93,7 +93,7 @@
   }
 
   /** Renderiza el control visual de un campo (usado tanto en el lienzo como en la vista previa interactiva) */
-  function renderFieldVisualInner(field, design, isInteractive) {
+  function renderFieldVisualInner(field, design, isInteractive, contents = '') {
     const idPrefix = isInteractive ? 'prev_' : 'ed_';
     const id = esc(idPrefix + (field.id || field.uid));
     const name = esc(field.name || '');
@@ -118,13 +118,12 @@
     if (field.type === 'info') {
       return '<div class="ff-info-box ' + esc(field.infoVariant || 'info') + '">' + esc(field.content || field.label) + '</div>';
     }
-    if (field.type === 'fieldset') {
-      return '<fieldset class="ff-fieldset"><legend>' + esc(field.legend || field.label) + '</legend>'
-        + (field.helpText ? '<small class="ff-help">' + esc(field.helpText) + '</small>' : '') + '</fieldset>';
-    }
-    if (field.type === 'group') {
-      return '<div class="ff-group-box"><strong>' + esc(field.label) + '</strong>'
-        + (field.helpText ? '<div class="ff-help">' + esc(field.helpText) + '</div>' : '') + '</div>';
+    if (FF.isContainer(field)) {
+      const inner = '<div class="ff-grid">' + contents + '</div>' + (isInteractive ? '' :
+        '<div class="group-target" data-group-target="' + esc(field.uid) + '">Arrastra campos aquí o selecciona el grupo y pulsa un campo de la paleta.</div>');
+      const help = field.helpText ? '<small class="ff-help">' + esc(field.helpText) + '</small>' : '';
+      if (field.type === 'fieldset') return '<fieldset class="ff-fieldset"><legend>' + esc(field.legend || field.label) + '</legend>' + help + inner + '</fieldset>';
+      return '<div class="ff-group-box" role="group" aria-label="' + esc(field.label) + '"><strong>' + esc(field.label) + '</strong>' + help + inner + '</div>';
     }
     if (FF.isButton(field.type)) {
       const v = field.buttonVariant || design.buttonVariant || 'primary';
@@ -294,7 +293,7 @@
         + 'Este paso no tiene campos todavía. Haz clic o arrastra campos desde la izquierda para añadirlos aquí.'
         + '</div>';
     } else {
-      gridHtml = visibleFields.map(function (field) {
+      gridHtml = FF.renderGrouped(visibleFields, function (field, contents) {
         const isSel = field.uid === state.selectedFieldUid;
         const badges = [];
         if (field.hiddenInForm) badges.push('<span class="mini-badge warn">Oculto</span>');
@@ -313,9 +312,9 @@
           + '<button type="button" class="quick-btn danger" data-action="delete" data-uid="' + esc(field.uid) + '" title="Eliminar">✕</button>'
           + '</div>'
           + (badges.length ? '<div class="field-badges-row">' + badges.join('') + '</div>' : '')
-          + renderFieldVisualInner(field, design, false)
+          + renderFieldVisualInner(field, design, false, contents)
           + '</div>';
-      }).join('');
+      });
     }
 
     dropzone.innerHTML = '<div class="' + containerClasses + '" style="' + buildDesignInlineVars(design) + '">'
@@ -390,6 +389,12 @@
       + '<div class="prop-row"><label>Atributo ID *</label><input type="text" class="prop-input" data-fprop="id" value="' + esc(field.id) + '"></div>'
       + '</div>';
 
+    if (!FF.isContainer(field)) {
+      const groups = project.fields.filter(f => FF.isContainer(f) && f.step === field.step);
+      if (groups.length) html += '<label class="prop-row">Grupo contenedor<select class="prop-select" data-parent-group><option value="">Fuera de un grupo</option>'
+        + groups.map(g => '<option value="' + esc(g.uid) + '"' + (g.uid === field.parentUid ? ' selected' : '') + '>' + esc(g.type === 'fieldset' ? g.legend || g.label : g.label) + '</option>').join('')
+        + '</select></label>';
+    }
     if (field.type === 'paragraph' || field.type === 'info') {
       html += '<div class="prop-row"><label>Contenido del bloque</label><textarea class="prop-textarea" data-fprop="content">' + esc(field.content || field.label) + '</textarea></div>';
     }
@@ -814,18 +819,18 @@
       steps.forEach(function (s, idx) {
         const sFields = activeFields.filter(function (f) { return (f.step || 0) === idx; });
         bodyHtml += '<div class="ff-grid" data-pstep-panel="' + idx + '"' + (idx > 0 ? ' hidden' : '') + '>'
-          + sFields.map(function (f) {
-            return '<div class="ff-col-' + esc(f.width || '100') + '" data-pfield-uid="' + esc(f.uid) + '">' + renderFieldVisualInner(f, design, true) + '</div>';
-          }).join('')
+          + FF.renderGrouped(sFields, function (f, contents) {
+            return '<div class="ff-col-' + esc(f.width || '100') + '" data-pfield-uid="' + esc(f.uid) + '">' + renderFieldVisualInner(f, design, true, contents) + '</div>';
+          })
           + '</div>';
       });
       bodyHtml += '<div class="ff-step-nav"><button type="button" class="ff-btn ff-btn-ghost ff-btn-md" id="prev-step-back" hidden>Anterior</button>'
         + '<button type="button" class="ff-btn ff-btn-primary ff-btn-md" id="prev-step-next">Siguiente</button></div>';
     } else {
       bodyHtml = '<div class="ff-grid">'
-        + activeFields.map(function (f) {
-          return '<div class="ff-col-' + esc(f.width || '100') + '" data-pfield-uid="' + esc(f.uid) + '">' + renderFieldVisualInner(f, design, true) + '</div>';
-        }).join('')
+        + FF.renderGrouped(activeFields, function (f, contents) {
+          return '<div class="ff-col-' + esc(f.width || '100') + '" data-pfield-uid="' + esc(f.uid) + '">' + renderFieldVisualInner(f, design, true, contents) + '</div>';
+        })
         + '</div>';
     }
 
@@ -846,7 +851,7 @@
       activeFields.forEach(function (f) {
         if (!f.name || !FF.isInputField(f.type)) return;
         const wrap = formEl.querySelector('[data-pfield-uid="' + f.uid + '"]');
-        if (!wrap || wrap.hidden) return;
+        if (!wrap || wrap.closest('[data-pfield-uid][hidden]')) return;
         if (f.type === 'checkbox' || f.type === 'toggle') {
           const inp = wrap.querySelector('input[type="checkbox"]');
           vals[f.name] = inp ? inp.checked : false;
@@ -885,7 +890,7 @@
       activeFields.forEach(function (f) {
         if (typeof stepFilter === 'number' && (f.step || 0) !== stepFilter) return;
         const wrap = formEl.querySelector('[data-pfield-uid="' + f.uid + '"]');
-        if (!wrap || wrap.hidden || !FF.isInputField(f.type)) return;
+        if (!wrap || wrap.closest('[data-pfield-uid][hidden]') || !FF.isInputField(f.type)) return;
         const err = FF.validation.validateRuntimeField(f, vals[f.name], vals);
         const errBox = wrap.querySelector('.ff-error');
         const ctrl = wrap.querySelector('.ff-control');

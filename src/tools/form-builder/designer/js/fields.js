@@ -430,6 +430,19 @@
     return field;
   }
 
+  FF.isContainer = field => field && ['fieldset', 'group'].includes(field.type);
+  // Containers occupy one grid cell. Children keep their own widths inside its grid.
+  FF.renderGrouped = function (fields, render) {
+    const children = new Map();
+    for (const field of fields) {
+      if (!children.has(field.parentUid)) children.set(field.parentUid, []);
+      children.get(field.parentUid).push(field);
+    }
+    return fields.filter(field => !field.parentUid).map(field => {
+      const contents = (children.get(field.uid) || []).map(child => render(child, '')).join('');
+      return render(field, contents);
+    }).join('');
+  };
   FF.THEME_PRESETS = THEME_PRESETS;
   FF.FIELD_CATEGORIES = FIELD_CATEGORIES;
   FF.FIELD_MAP = FIELD_MAP;

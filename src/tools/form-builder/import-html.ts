@@ -47,6 +47,8 @@ export function importHtml(source: string) {
       'datalist',
     ],
     ALLOWED_ATTR: [
+      'role',
+      'aria-label',
       'name',
       'id',
       'type',
@@ -82,9 +84,20 @@ export function importHtml(source: string) {
     Array.from(form.querySelectorAll('label'))
       .find((l) => el.id && l.htmlFor === el.id)
       ?.textContent?.trim() || el.closest('label')?.textContent?.trim()
+  const parents = new Map<Element, string>()
+  const containerSelector = 'fieldset,div[role="group"]'
   for (const el of form.querySelectorAll<HTMLInputElement>(
-    'input,select,textarea,button',
+    `${containerSelector},input,select,textarea,button`,
   )) {
+    if (el.matches(containerSelector)) {
+      const uid = crypto.randomUUID()
+      const label = el.querySelector(':scope > legend')?.textContent || el.getAttribute('aria-label') || 'Grupo de campos'
+      parents.set(el, uid)
+      fields.push({ uid, type: el.matches('fieldset') ? 'fieldset' : 'group', label, legend: label })
+      continue
+    }
+    const owner = el.closest(containerSelector)
+    const parentUid = owner ? parents.get(owner) : undefined
     let type =
       el.tagName === 'INPUT'
         ? el.type
@@ -119,7 +132,7 @@ export function importHtml(source: string) {
           (i) => i.type === 'checkbox' && i.name === name,
         ).length > 1)
     ) {
-      const key = type + ':' + name,
+      const key = (parentUid || '') + ':' + type + ':' + name,
         option = { label, value: el.value, checked: el.checked, group: '' }
       if (groups.has(key)) {
         groups.get(key)!.push(option)
@@ -135,6 +148,7 @@ export function importHtml(source: string) {
     while (ids.has(id)) id += '-2'
     ids.add(id)
     fields.push({
+      parentUid,
       type,
       id,
       name,

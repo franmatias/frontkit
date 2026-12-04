@@ -4,6 +4,7 @@ import type { Component } from 'vue'
 import type { ToolDefinition } from '../../core/registry'
 const props = defineProps<{ tool: ToolDefinition }>()
 const icons: Record<string, Component> = {
+  'layout-studio': Grid2X2,
   'form-builder': ClipboardList,
   'responsive-kit': Grid2X2, 'starter-kit': Layers3, playground: Code2, 'regex-kit': Regex, gradient: PaintBucket, shadow: Layers3, border: RectangleHorizontal, layout: Grid2X2,
   palette: SwatchBook, tokens: Braces, transform: Move, filter: ListFilter, animation: Activity,

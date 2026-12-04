@@ -23,6 +23,12 @@ export interface ToolDefinition {
 }
 
 export const tools: ToolDefinition[] = [
+  {
+    id: 'layout-studio', category: 'layout', icon: LayoutGrid, phase: 13,
+    status: 'available', featured: true, minViewport: 'mobile',
+    supportsTailwind: false, supportsShareUrl: false, tags: ['tools.layout-studio.tags.main'],
+    component: () => import('../tools/layout-studio/index.vue').then(module => module.default),
+  },
   {id:'form-builder',category:'kits',icon:ListChecks,phase:13,status:'beta',featured:true,supportsTailwind:false,supportsShareUrl:false,minViewport:'mobile',tags:['tools.form-builder.tags.main'],component:()=>import('../tools/form-builder/index.vue').then(m=>m.default)},
   {id:'starter-kit',category:'kits',icon:Layers3,phase:12,status:'beta',featured:true,supportsTailwind:true,supportsShareUrl:true,minViewport:'mobile',tags:['tools.starter-kit.tags.main'],component:()=>import('../tools/starter-kit/index.vue').then(m=>m.default)},
   {id:'responsive-kit',category:'kits',icon:LayoutGrid,phase:12,status:'beta',featured:true,supportsTailwind:true,supportsShareUrl:true,minViewport:'mobile',tags:['tools.responsive-kit.tags.main'],component:()=>import('../tools/responsive-kit/index.vue').then(m=>m.default)},

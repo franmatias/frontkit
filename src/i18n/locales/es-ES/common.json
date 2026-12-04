@@ -507,6 +507,11 @@
         "main": "Starter Kit · proyecto CSS"
       }
     },
+    "layout-studio": {
+      "name": "LayoutStudio · Grid y Flexbox",
+      "description": "Diseña una composición arrastrando elementos sobre el lienzo. Edita pistas, áreas y alineaciones, prueba distintos anchos de pantalla y descarga el resultado en HTML y CSS.",
+      "tags": { "main": "Maquetación · Grid · Flexbox · Áreas · Editor visual" }
+    },
     "form-builder": {
       "name": "Generador de formularios",
       "description": "Diseña formularios de uno o varios pasos con FormForge. Arrastra campos al lienzo, configura condiciones y valida el resultado antes de exportar HTML, CSS y JavaScript.",

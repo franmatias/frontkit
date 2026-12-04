@@ -1,0 +1,213 @@
+<div class="studio-shell">
+    <!-- ======================================================================
+         1. BARRA SUPERIOR (TOPBAR)
+         ====================================================================== -->
+    <header class="topbar">
+      <div class="topbar-group">
+        <button class="btn btn-icon-only panel-toggle" id="btnToggleLeft" aria-controls="panelLeft" title="Controles del Contenedor">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg><span>Contenedor</span>
+        </button>
+
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="8" height="8" rx="1.5"/>
+              <rect x="13" y="3" width="8" height="5" rx="1.5"/>
+              <rect x="13" y="10" width="8" height="11" rx="1.5"/>
+              <rect x="3" y="13" width="8" height="8" rx="1.5"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">LayoutStudio Pro</span>
+            <span class="brand-sub">Grid &amp; Flex Kit</span>
+          </div>
+        </div>
+
+        <!-- Selector principal CSS Grid vs Flexbox -->
+        <div class="mode-switcher" role="tablist" aria-label="Motor de diseño">
+          <button class="mode-btn active" data-mode="grid" id="btnModeGrid" role="tab" aria-selected="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            CSS Grid
+          </button>
+          <button class="mode-btn" data-mode="flex" id="btnModeFlex" role="tab" aria-selected="false">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="5" height="14" rx="1"/><rect x="10" y="5" width="11" height="14" rx="1"/></svg>
+            Flexbox
+          </button>
+        </div>
+
+        <!-- Plantillas / Presets dinámicos -->
+        <select class="select-pill" id="presetSelect" title="Cargar plantilla predefinida" aria-label="Plantillas rápidas"></select>
+      </div>
+
+      <!-- Controles de Viewport -->
+      <div class="topbar-group">
+        <div class="viewport-bar" title="Tamaño del lienzo de prueba">
+          <button class="vp-btn active" data-vp="100%" title="Escritorio (100%)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          </button>
+          <button class="vp-btn" data-vp="1024px" title="Portátil (1024px)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16a1 1 0 0 1 1 1v10H3V6a1 1 0 0 1 1-1Z"/><path d="M2 18h20"/></svg>
+          </button>
+          <button class="vp-btn" data-vp="768px" title="Tablet (768px)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+          </button>
+          <button class="vp-btn" data-vp="375px" title="Móvil (375px)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+          </button>
+          <span class="vp-dims" id="vpDimsReadout">0 × 0 px</span>
+        </div>
+      </div>
+
+      <!-- Acciones rápidas -->
+      <div class="topbar-group">
+        <button class="btn btn-add" id="btnAddItem" title="Añadir nuevo elemento hijo">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          Añadir ítem
+        </button>
+
+        <button class="btn is-on" id="btnToggleGuides" title="Mostrar u ocultar guías visuales (líneas, pistas, ejes)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+          Guías
+        </button>
+
+        <button class="btn btn-icon-only" id="btnUndo" title="Deshacer último cambio (Ctrl+Z)" disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+        </button>
+
+        <button class="btn btn-icon-only" id="btnReset" title="Reiniciar composición actual">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+
+        <button class="btn btn-primary" id="btnViewCode" title="Abrir vista ampliada del código HTML y CSS">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          Ver Código HTML/CSS
+        </button>
+
+        <button class="btn btn-icon-only panel-toggle" id="btnToggleRight" aria-controls="panelRight" title="Inspector del Elemento">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg><span>Inspector</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         CUERPO DEL STUDIO (PANEL IZQUIERDO | LIENZO + CÓDIGO | PANEL DERECHO)
+         ====================================================================== -->
+    <div class="workspace">
+      <!-- 2. PANEL IZQUIERDO — CONTROLES DEL CONTENEDOR -->
+      <aside class="panel panel-left" id="panelLeft">
+        <div class="panel-header">
+          <div class="panel-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+            Contenedor
+          </div>
+          <span class="panel-badge" id="containerModeBadge">display: grid</span>
+        </div>
+        <div class="panel-scroll" id="containerControls">
+          <!-- Renderizado dinámicamente según Grid o Flexbox -->
+        </div>
+      </aside>
+
+      <!-- 3. ZONA CENTRAL — LIENZO INTERACTIVO + DRAWER DE CÓDIGO -->
+      <main class="center-column">
+        <section class="canvas-stage" id="canvasStage">
+          <div class="viewport-frame" id="viewportFrame">
+            <div class="frame-chrome">
+              <div class="frame-label">
+                <span class="frame-dot"></span>
+                <span id="frameSelectorLabel">.layout-container</span>
+                <span style="color:var(--text-muted)">·</span>
+                <span id="frameHintText">Arrastra ítems para mover · Tiradores para redimensionar</span>
+              </div>
+              <div class="frame-label" id="frameSizeBadge">auto × 520px</div>
+            </div>
+
+            <div class="canvas-container-wrap" id="canvasWrap">
+              <!-- Guías visuales superpuestas -->
+              <div class="guides-overlay" id="guidesOverlay"></div>
+              <!-- Previsualización fantasma al arrastrar -->
+              <div class="drop-ghost" id="dropGhost"></div>
+              <!-- Contenedor CSS real -->
+              <div class="layout-canvas" id="layoutCanvas"></div>
+
+              <!-- Tiradores manuales del contenedor -->
+              <div class="canvas-resize-e" id="canvasResizeE" title="Arrastra para ajustar el ancho del contenedor"></div>
+              <div class="canvas-resize-s" id="canvasResizeS" title="Arrastra para ajustar el alto mínimo del contenedor"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. PANEL INFERIOR PLEGABLE / MODAL DE CÓDIGO -->
+        <section class="code-drawer" id="codeDrawer">
+          <div class="code-resize-bar" id="codeResizeBar" title="Arrastra para redimensionar el panel de código"></div>
+          <div class="code-header">
+            <div class="topbar-group">
+              <button class="btn btn-sm btn-icon-only" id="btnToggleCodeDrawer" title="Plegar o desplegar panel de código">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div class="code-tabs" role="tablist">
+                <button class="code-tab active" data-codetab="split">Vista Combinada</button>
+                <button class="code-tab" data-codetab="css">CSS</button>
+                <button class="code-tab" data-codetab="html">HTML</button>
+              </div>
+            </div>
+
+            <div class="code-options">
+              <label class="check-label" title="Compactar propiedades como gap, place-items, grid-column y flex">
+                <input type="checkbox" id="optShorthand" checked />
+                Shorthands CSS
+              </label>
+              <label class="check-label" title="Incluir colores y bordes de muestra para visualizar el resultado de inmediato">
+                <input type="checkbox" id="optDemoStyles" checked />
+                Estilos visuales
+              </label>
+            </div>
+
+            <div class="topbar-group">
+              <button class="btn btn-sm" id="btnCopyCSS">Copiar CSS</button>
+              <button class="btn btn-sm" id="btnCopyHTML">Copiar HTML</button>
+              <button class="btn btn-sm" id="btnCopyAll">Copiar Todo</button>
+              <button class="btn btn-sm btn-primary" id="btnDownloadHTML">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Descargar .html
+              </button>
+              <button class="btn btn-sm btn-icon-only" id="btnExpandCodeModal" title="Expandir / Restaurar vista modal">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="code-body split" id="codeBody">
+            <div class="code-pane" id="paneCSS">
+              <div class="code-pane-label"><span>styles.css</span><span id="cssLineCount">0 líneas</span></div>
+              <pre class="code-pre" id="codeCSSOutput"></pre>
+            </div>
+            <div class="code-pane" id="paneHTML">
+              <div class="code-pane-label"><span>index.html</span><span id="htmlLineCount">0 líneas</span></div>
+              <pre class="code-pre" id="codeHTMLOutput"></pre>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- 4. PANEL DERECHO — CAPAS E INSPECTOR DEL ELEMENTO HIJO -->
+      <aside class="panel panel-right" id="panelRight">
+        <div class="panel-header">
+          <div class="panel-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            Capas e Inspector
+          </div>
+          <span class="panel-badge" id="itemsCountBadge">0 ítems</span>
+        </div>
+        <div class="panel-scroll" id="inspectorPanel">
+          <!-- Renderizado dinámicamente -->
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Backdrop modal código -->
+  <div class="modal-backdrop" id="modalBackdrop"></div>
+  <!-- Badge HUD en vivo durante drag/resize -->
+  <div class="live-hud-badge" id="liveHudBadge"></div>
+  <!-- Notificaciones Toast -->
+  <div class="toast-stack" id="toastStack"></div>

@@ -5,7 +5,8 @@
 (function (global) {
   'use strict';
 
-  const FF = (global.FormForge = global.FormForge || {});
+  global.FormForge ||= {};
+  const FF = global.FormForge;
 
   let lastGenerated = { html: '', css: '', js: '', single: '' };
   let lastIssues = [];
@@ -805,6 +806,16 @@
     document.getElementById('exp-js').addEventListener('click', function () {
       const st = FF.store.getState();
       FF.exporter.exportFileByTab(st.project, 'js', st.minifyCode);
+    });
+    document.getElementById('exp-component').addEventListener('click', function () {
+      const filename = document.getElementById('component-format').value;
+      const files = FF.componentFiles(FF.store.getState().project);
+      FF.exporter.downloadText(filename, files[filename]);
+    });
+    document.getElementById('exp-schema').addEventListener('click', function () {
+      const filename = document.getElementById('schema-format').value;
+      const files = FF.contractFiles(FF.store.getState().project);
+      FF.exporter.downloadText(filename, files[filename], filename.endsWith('.json') ? 'application/json' : 'text/plain');
     });
     document.getElementById('exp-json').addEventListener('click', function () {
       FF.exporter.exportProjectJson(FF.store.getState().project);

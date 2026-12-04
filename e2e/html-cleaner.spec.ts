@@ -111,7 +111,7 @@ test('lee archivos Windows-1252 y descarga el Markdown con el nombre original', 
   page,
 }) => {
   await page.goto('tools/html-cleaner')
-  await page.locator('input[type=file]').setInputFiles({
+  await page.locator('main input[type=file]').setInputFiles({
     name: 'clase.html',
     mimeType: 'text/html',
     buffer: Buffer.from(

@@ -4,7 +4,8 @@
 (function (global) {
   'use strict';
 
-  const FF = (global.FormForge = global.FormForge || {});
+  global.FormForge ||= {};
+  const FF = global.FormForge;
 
   /** Calcula el ratio de contraste WCAG 2.1 entre dos colores hexadecimales */
   function hexToRgb(hex) {

@@ -6,7 +6,8 @@
 (function (global) {
   'use strict';
 
-  const FF = (global.FormForge = global.FormForge || {});
+  global.FormForge ||= {};
+  const FF = global.FormForge;
 
   function f(type, props) {
     return FF.createField(type, props);

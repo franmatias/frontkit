@@ -11,7 +11,7 @@ const doc=`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="view
 function sync(){frame.value?.contentWindow?.postMessage({nonce,css:css(props.state,true),html:html(props.state),queries:[...props.state.points.map(p=>({name:p.name,query:condition(p,props.state)})),...Object.entries(features).filter(([k])=>props.state.regions.some(r=>r.rules[k])).map(([name,query])=>({name,query,force:props.state.simulated.includes(name)}))]},'*')}
 watch(()=>props.state,()=>{clearTimeout(timer);timer=setTimeout(sync,100)})
 function receive(e:MessageEvent){if(e.source===frame.value?.contentWindow&&e.data?.nonce===nonce&&Array.isArray(e.data.active))queries.value=e.data.active}
-onMounted(()=>{window.addEventListener('message',receive);observer=new ResizeObserver(entries=>available.value=entries[0].contentRect.width);if(host.value)observer.observe(host.value)})
+onMounted(()=>{window.addEventListener('message',receive);observer=new ResizeObserver(entries=>{available.value=entries[0].contentRect.width});if(host.value)observer.observe(host.value)})
 onBeforeUnmount(()=>{observer?.disconnect();clearTimeout(timer);window.removeEventListener('message',receive)})
 const resize=(n:number)=>emit('resize',Math.max(280,Math.min(1920,Math.round(n))))
 let drag:{x:number;width:number;zoom:number}|undefined

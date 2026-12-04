@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import DesignExportLinks from '../../components/shared/DesignExportLinks.vue'
 import {defineAsyncComponent,ref} from 'vue'
 import ToolWorkspace from '../../components/shared/ToolWorkspace.vue'
@@ -23,7 +25,7 @@ async function store(s:State){try{if(!active.value)return;const project=active.v
 </script><template><ToolWorkspace :logic="logic" :preview-background="false">
 <template #toolbar="{state,update}"><div class="actions"><button v-for="(label,id) in tabs" :key="id" class="btn" :class="{primary:state.tab===id}" :aria-pressed="state.tab===id" @click="update(s=>{s.tab=id})">{{label}}</button></div></template>
 <template #controls="{state,update}">
-<template v-if="state.tab==='breakpoints'"><label>Sistema de puntos de ruptura<select :value="Object.keys(systems).find(k=>JSON.stringify(systems[k])===JSON.stringify(state.points))??''" @change="update(s=>{s.points=clone(systems[value($event)])})"><option disabled value="">Personalizado</option><option v-for="(_,k) in systems" :key="k">{{k}}</option></select></label>
+<template v-if="state.tab==='breakpoints'"><label>{{ t('detail.responsive-kit.system') }}<select :value="Object.keys(systems).find(k=>JSON.stringify(systems[k])===JSON.stringify(state.points))??''" @change="update(s=>{s.points=clone(systems[value($event)])})"><option disabled value="">Personalizado</option><option v-for="(_,k) in systems" :key="k">{{k}}</option></select></label>
 <label>Estrategia<select :value="state.strategy" @change="update(s=>{s.strategy=value($event) as State['strategy']})"><option>mobile-first</option><option>desktop-first</option></select></label>
 <label>Sintaxis<select :value="state.syntax" @change="update(s=>{s.syntax=value($event) as State['syntax']})"><option value="legacy">min-width / max-width</option><option value="range">Comparadores de rango</option></select></label>
 <div v-for="(p,i) in state.points" :key="i" class="point"><label>Nombre<input :value="p.name" maxlength="20" @change="update(s=>renamePoint(s,i,value($event)))"/></label><label>Umbral<input type="number" min="1" :value="p.min" @change="update(s=>{s.points[i].min=Number(value($event))})"/></label><label>Unidad<select :value="p.unit" @change="update(s=>{s.points[i].unit=value($event) as typeof p.unit})"><option>px</option><option>em</option><option>rem</option></select></label><button class="btn" :aria-label="'Eliminar '+p.name" @click="update(s=>{s.points.splice(i,1);for(const r of s.regions)delete r.rules[p.name]})">×</button></div>

@@ -250,7 +250,7 @@
       <div class="modal-body export-grid">
         <div class="export-card">
           <h3>Paquete completo (.ZIP)</h3>
-          <p>Descarga <code>index.html</code>, <code>styles.css</code> y <code>script.js</code> organizados y listos para producción.</p>
+          <p>Descarga <code>index.html</code>, <code>styles.css</code> y <code>script.js</code> junto con los tipos, esquemas e instrucciones de integración.</p>
           <button type="button" class="btn-primary" id="exp-zip">Descargar ZIP</button>
         </div>
         <div class="export-card">
@@ -266,6 +266,29 @@
             <button type="button" class="btn-ghost" id="exp-css">styles.css</button>
             <button type="button" class="btn-ghost" id="exp-js">script.js</button>
           </div>
+        </div>
+        <div class="export-card">
+          <h3>Integrar en un proyecto</h3>
+          <label for="component-format">Marcado del formulario</label>
+          <select id="component-format">
+            <option value="form.html">Solo el formulario HTML</option>
+            <option value="Formulario.tsx">React · TSX</option>
+            <option value="Formulario.vue">Vue · SFC</option>
+            <option value="Formulario.svelte">Svelte 5</option>
+          </select>
+          <button type="button" class="btn-secondary" id="exp-component">Descargar marcado</button>
+        </div>
+        <div class="export-card">
+          <h3>Tipos y validación del servidor</h3>
+          <p>Valida los datos también en el servidor. Las comprobaciones del navegador se pueden omitir.</p>
+          <label for="schema-format">Formato de descarga</label>
+          <select id="schema-format">
+            <option value="schema.json">JSON Schema 2020-12</option>
+            <option value="form-values.ts">Interfaz TypeScript</option>
+            <option value="schema.valibot.ts">Valibot</option>
+            <option value="schema.zod.ts">Zod</option>
+          </select>
+          <button type="button" class="btn-secondary" id="exp-schema">Descargar esquema o tipos</button>
         </div>
         <div class="export-card">
           <h3>Proyecto FormForge (.JSON)</h3>

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 
 test('protege muestras, exporta una escala y confirma el envío a Gradiente', async ({ page }) => {
   await page.goto('./tools/palette')
-  const swatches = page.locator('.swatch')
+  const swatches = page.locator('.swatch-card')
   await expect(swatches).toHaveCount(5)
   const first = await swatches.first().locator('code').textContent()
   await page.getByRole('button', { name: 'Bloquear color-1' }).click()

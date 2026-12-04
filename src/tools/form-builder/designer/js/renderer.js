@@ -4,7 +4,8 @@
 (function (global) {
   'use strict';
 
-  const FF = (global.FormForge = global.FormForge || {});
+  global.FormForge ||= {};
+  const FF = global.FormForge;
 
   function esc(str) {
     return String(str == null ? '' : str)

@@ -1,4 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { runInNewContext } from 'node:vm'
+import { readFile } from 'node:fs/promises'
+import { unzipSync, strFromU8 } from 'fflate'
+import * as valibot from 'valibot'
+import { compileTemplate, parse } from 'vue/compiler-sfc'
+import ts from 'typescript'
 
 test('importa, conserva, simula y exporta un formulario', async ({ page }) => {
   await page.goto('tools/form-builder')
@@ -8,10 +14,10 @@ test('importa, conserva, simula y exporta un formulario', async ({ page }) => {
   await page
     .getByLabel('Código del formulario')
     .fill(
-      '<form name="Inscripción"><label for="correo">Correo</label><input required id="correo" type="email" name="correo"><button>Enviar</button></form>',
+      '<form name="Inscripción"><label for="correo">Correo</label><input required id="correo" type="email" name="correo"><input name="ciudad" list="ciudades" class="ubicacion" aria-describedby="ayuda"><small id="ayuda">Puedes escribir otra ciudad.</small><datalist id="ciudades"><option value="Granada"></option></datalist><button>Enviar</button></form>',
     )
   await page.getByRole('button', { name: 'Revisar HTML' }).click()
-  await expect(page.getByRole('dialog')).toContainText('2 campos')
+  await expect(page.getByRole('dialog')).toContainText('3 campos')
   await page.getByRole('button', { name: 'Abrir en el diseñador' }).click()
   await expect(frame.locator('#project-name-input')).toHaveValue('Inscripción')
   await frame.locator('#btn-save').click()
@@ -26,7 +32,75 @@ test('importa, conserva, simula y exporta un formulario', async ({ page }) => {
   await frame.locator('#btn-export-modal').click()
   const download = page.waitForEvent('download')
   await frame.locator('#exp-zip').click()
-  expect((await download).suggestedFilename()).toMatch(/\.zip$/i)
+  const zip = await download
+  expect(zip.suggestedFilename()).toMatch(/\.zip$/i)
+  const path = await zip.path()
+  if (!path) throw Error('Falta el archivo ZIP')
+  const files = unzipSync(await readFile(path))
+  const schema = JSON.parse(strFromU8(files['schema.json']))
+  const fragment = strFromU8(files['form.html'])
+  expect(fragment).toContain('ubicacion')
+  expect(fragment).toContain('Puedes escribir otra ciudad.')
+  expect(fragment).toContain('<datalist')
+  expect(fragment).toContain('Granada')
+  for (const component of ['Formulario.tsx', 'Formulario.vue', 'Formulario.svelte']) {
+    expect(strFromU8(files[component])).toContain('new FormData(')
+    expect(strFromU8(files[component])).toContain('correo')
+  }
+  const { descriptor, errors } = parse(strFromU8(files['Formulario.vue']))
+  expect(errors).toEqual([])
+  expect(compileTemplate({ id: 'form', filename: 'Formulario.vue', source: descriptor.template!.content }).errors).toEqual([])
+  expect(ts.transpileModule(strFromU8(files['Formulario.tsx']), {
+    fileName: 'Formulario.tsx', reportDiagnostics: true, compilerOptions: { jsx: ts.JsxEmit.ReactJSX },
+  }).diagnostics).toEqual([])
+  expect(schema.required).toEqual(['correo'])
+  expect(schema.properties.correo).toMatchObject({ type: 'string', format: 'email' })
+  expect(strFromU8(files['form-values.ts'])).toContain('"correo": string')
+  expect(strFromU8(files['schema.zod.ts'])).toContain('z.string().email()')
+  expect(strFromU8(files['README.md'])).toContain('servidor')
+  const body = strFromU8(files['schema.valibot.ts'])
+    .replace('import * as v from "valibot"', '')
+    .replace('export const formSchema =', '')
+  const formSchema = runInNewContext(body, { v: valibot })
+  expect(valibot.safeParse(formSchema, { correo: 'persona@example.org' }).success).toBe(true)
+  expect(valibot.safeParse(formSchema, { correo: 'incorrecto' }).success).toBe(false)
+  const individual = page.waitForEvent('download')
+  await frame.locator('#exp-schema').click()
+  expect((await individual).suggestedFilename()).toBe('schema.json')
+})
+
+test('el formulario exportado permite completar los tres pasos con y sin JavaScript', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('tools/form-builder')
+  const editor = page.frameLocator('iframe[title^="FormForge"]')
+  await editor.locator('[data-left-tab=templates]').click()
+  await editor.locator('[data-load-template=multipaso]').click()
+  await editor.locator('#btn-export-modal').click()
+  const pending = page.waitForEvent('download')
+  await editor.locator('#exp-single').click()
+  const path = await (await pending).path()
+  if (!path) throw Error('Falta el formulario exportado')
+  const html = await readFile(path, 'utf8')
+  for (const javaScriptEnabled of [false, true]) {
+    const context = await browser.newContext({ javaScriptEnabled })
+    try {
+      const form = await context.newPage()
+      await form.setContent(html)
+      const steps = form.locator('fieldset[data-step-panel]:visible')
+      await expect(steps).toHaveCount(javaScriptEnabled ? 1 : 3)
+      if (javaScriptEnabled) {
+        await form.locator('#ms_name').fill('Persona de prueba')
+        await form.locator('#ms_email').fill('persona@example.org')
+        await form.locator('#ms_pass').fill('ejemplo123')
+        await form.getByRole('button', { name: 'Siguiente' }).click()
+        await expect(form.locator('legend:focus')).toHaveText('Perfil')
+        await expect(form.locator('[aria-current=step]')).toContainText('Perfil')
+      } else {
+        await expect(form.locator('[type=submit]')).toBeVisible()
+        await expect(form.locator('[data-step-next]')).toBeHidden()
+      }
+    } finally { await context.close() }
+  }
 })
 
 test('edita desde la paleta y abre el inspector en móvil', async ({ page }) => {

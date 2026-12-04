@@ -25,5 +25,5 @@ export async function verify(before:string,after:string,classes:string[],limits:
   if(i%4===0){progress(Math.round(i*100/widths.length));await new Promise(requestAnimationFrame)}
  }
  progress(100);return differences
- }finally{hosts.forEach(f=>f.remove())}
+ }finally{hosts.forEach(f=>{f.remove()})}
 }

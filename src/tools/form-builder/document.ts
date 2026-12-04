@@ -14,6 +14,8 @@ const order = [
   'validation',
   'code-generator',
   'renderer',
+  'contracts',
+  'components',
   'export',
   'app',
 ]

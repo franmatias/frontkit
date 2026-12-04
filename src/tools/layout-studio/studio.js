@@ -1278,7 +1278,7 @@
           window.removeEventListener('pointerup', onUp);
           el.classList.remove('is-dragging');
           els.dropGhost.style.display = 'none';
-          els.layoutCanvas.querySelectorAll('.flex-drop-over').forEach(n => n.classList.remove('flex-drop-over'));
+          els.layoutCanvas.querySelectorAll('.flex-drop-over').forEach(n => { n.classList.remove('flex-drop-over'); });
           hideHud();
 
           if (!dragging) {
@@ -1425,7 +1425,7 @@
             const nextW = Math.max(300, Math.min(1800, Math.round(initW + delta)));
             state.viewportWidth = `${nextW}px`;
             els.viewportFrame.style.width = state.viewportWidth;
-            document.querySelectorAll('.vp-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.vp-btn').forEach(b => { b.classList.remove('active'); });
             renderGuidesOverlay();
             updateViewportReadout();
             showHud(ev.clientX, ev.clientY, `Ancho: ${nextW}px`);
@@ -2103,12 +2103,12 @@
             const m = state.container.areasMatrix;
             const act = btn.dataset.areaDim;
             if (act === 'addCol') {
-              m.forEach(r => r.push('.'));
+              m.forEach(r => { r.push('.'); });
               if (state.container.colMode === 'tracks' && state.container.cols.length < m[0].length) {
                 state.container.cols.push({ val: '1', unit: 'fr' });
               }
             } else if (act === 'delCol' && m[0].length > 1) {
-              m.forEach(r => r.pop());
+              m.forEach(r => { r.pop(); });
             } else if (act === 'addRow') {
               m.push(new Array(m[0].length).fill('.'));
               if (state.container.rowMode === 'tracks' && state.container.rows.length < m.length) {
@@ -2558,10 +2558,10 @@
             selectItem(row.dataset.selectLayer, false);
           });
         });
-        root.querySelectorAll('[data-layer-up]').forEach(b => b.addEventListener('click', () => moveLayer(b.dataset.layerUp, -1)));
-        root.querySelectorAll('[data-layer-down]').forEach(b => b.addEventListener('click', () => moveLayer(b.dataset.layerDown, 1)));
-        root.querySelectorAll('[data-layer-dup]').forEach(b => b.addEventListener('click', () => duplicateItem(b.dataset.layerDup)));
-        root.querySelectorAll('[data-layer-del]').forEach(b => b.addEventListener('click', () => deleteItem(b.dataset.layerDel)));
+        root.querySelectorAll('[data-layer-up]').forEach(b => { b.addEventListener('click', () => moveLayer(b.dataset.layerUp, -1)); });
+        root.querySelectorAll('[data-layer-down]').forEach(b => { b.addEventListener('click', () => moveLayer(b.dataset.layerDown, 1)); });
+        root.querySelectorAll('[data-layer-dup]').forEach(b => { b.addEventListener('click', () => duplicateItem(b.dataset.layerDup)); });
+        root.querySelectorAll('[data-layer-del]').forEach(b => { b.addEventListener('click', () => deleteItem(b.dataset.layerDel)); });
 
         const btnAdd = root.querySelector('#btnInspectorAdd');
         if (btnAdd) btnAdd.addEventListener('click', addItem);
@@ -2918,7 +2918,7 @@ ${html.split('\n').map(l => '  ' + l).join('\n')}
 
       function setCodeTab(tab) {
         state.codeTab = tab;
-        document.querySelectorAll('.code-tab').forEach(b => b.classList.toggle('active', b.dataset.codetab === tab));
+        document.querySelectorAll('.code-tab').forEach(b => { b.classList.toggle('active', b.dataset.codetab === tab); });
         els.codeBody.classList.toggle('split', tab === 'split');
         els.paneCSS.style.display = (tab === 'split' || tab === 'css') ? 'flex' : 'none';
         els.paneHTML.style.display = (tab === 'split' || tab === 'html') ? 'flex' : 'none';
@@ -2943,7 +2943,7 @@ ${html.split('\n').map(l => '  ' + l).join('\n')}
         // Botones de Viewport
         document.querySelectorAll('.vp-btn').forEach(btn => {
           btn.addEventListener('click', () => {
-            document.querySelectorAll('.vp-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.vp-btn').forEach(b => { b.classList.remove('active'); });
             btn.classList.add('active');
             state.viewportWidth = btn.dataset.vp;
             els.viewportFrame.style.width = state.viewportWidth;

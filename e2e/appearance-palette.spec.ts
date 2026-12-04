@@ -60,7 +60,7 @@ test('applies every syntax theme with readable colours in the Playground', async
 
 test('applies palette samples to a UI scene and previews light, dark and simulated colour', async ({ page }) => {
   await page.goto('tools/palette')
-  const swatches = page.locator('.swatch')
+  const swatches = page.locator('.swatch-card')
   const activeColor = (await swatches.nth(1).locator('code').textContent())!
   await swatches.nth(1).locator('.sample').click()
   const scene = page.locator('.interface-scene')

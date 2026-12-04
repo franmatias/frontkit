@@ -5,7 +5,8 @@
 (function (global) {
   'use strict';
 
-  const FF = (global.FormForge = global.FormForge || {});
+  global.FormForge ||= {};
+  const FF = global.FormForge;
 
   /** Presets de temas visuales completos */
   const THEME_PRESETS = {

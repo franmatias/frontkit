@@ -4,7 +4,8 @@
 (function (global) {
   'use strict';
 
-  const FF = (global.FormForge = global.FormForge || {});
+  global.FormForge ||= {};
+  const FF = global.FormForge;
 
   const STORAGE_CURRENT_KEY = 'formforge_current_project_v1';
   const STORAGE_PROJECTS_KEY = 'formforge_saved_projects_v1';

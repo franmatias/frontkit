@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { onMounted, onBeforeUnmount, ref, toRaw } from 'vue'
 import { useRouter } from 'vue-router'
 import { Maximize2, ClipboardCheck } from 'lucide-vue-next'
@@ -154,12 +156,13 @@ onBeforeUnmount(() => {
       sandbox="allow-scripts allow-downloads"
       :srcdoc="doc" @load="send('appearance', appearance())"
     />
+    <small>{{ t('detail.form-builder.privacy') }}</small>
     <dialog
       ref="importDialog"
       class="dialog-card"
       aria-label="Importar formulario HTML"
     >
-      <h2>Importar formulario HTML</h2>
+      <h2>{{ t('detail.form-builder.importTitle') }}</h2>
       <label
         >Código del formulario<textarea
           v-model="input"

@@ -15,7 +15,7 @@ test('minifica en un worker y permite saltar a un error', async ({ page }) => {
 
 test('devuelve CSS grande sin crear un nodo por cada token', async ({ page }) => {
   await page.goto('./tools/css-minifier')
-  await page.locator('input[type=file]').setInputFiles({
+  await page.locator('main input[type=file]').setInputFiles({
     name: 'volumen.css', mimeType: 'text/css', buffer: Buffer.from('.sample { color: red; }\n'.repeat(6000)),
   })
   await expect.poll(() => page.locator('pre code').evaluate(el => el.textContent?.length ?? 0)).toBeGreaterThan(100000)

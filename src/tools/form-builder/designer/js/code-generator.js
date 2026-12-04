@@ -5,7 +5,8 @@
 (function (global) {
   'use strict';
 
-  const FF = (global.FormForge = global.FormForge || {});
+  global.FormForge ||= {};
+  const FF = global.FormForge;
 
   function escHtml(str) {
     return String(str == null ? '' : str)
@@ -256,7 +257,7 @@
       }).join('\n');
 
       bodyFieldsHtml += '    <!-- Indicador de progreso multipaso -->\n'
-        + '    <div class="' + p + '-stepper" aria-label="Progreso del formulario">\n'
+        + '    <div class="' + p + '-stepper" hidden data-step-ui aria-label="Progreso del formulario">\n'
         + '      <ol class="' + p + '-stepper-list">\n' + stepHeaders + '\n      </ol>\n'
         + '      <div class="' + p + '-progress-track" role="progressbar" aria-valuemin="1" aria-valuemax="' + steps.length + '" aria-valuenow="1">\n'
         + '        <div class="' + p + '-progress-fill" style="width: ' + Math.round(100 / steps.length) + '%"></div>\n'
@@ -267,13 +268,13 @@
         const stepFields = fields.filter(function (f) { return (f.step || 0) === stepIdx; });
         const rendered = FF.renderGrouped(stepFields, (f, contents) => renderFieldHtml(f, p, design, contents));
         bodyFieldsHtml += '    <!-- Paso ' + (stepIdx + 1) + ': ' + escHtml(st.title) + ' -->\n'
-          + '    <section class="' + p + '-step-panel' + (stepIdx === 0 ? ' is-active' : '') + '" data-step-panel="' + stepIdx + '"' + (stepIdx > 0 ? ' hidden' : '') + '>\n'
+          + '    <fieldset class="' + p + '-step-panel' + (stepIdx === 0 ? ' is-active' : '') + '" data-step-panel="' + stepIdx + '">\n' + '      <legend tabindex="-1">' + escHtml(st.title) + '</legend>\n'
           + '      <div class="' + p + '-grid">\n' + rendered + '\n      </div>\n'
-          + '    </section>\n\n';
+          + '    </fieldset>\n\n';
       });
 
       bodyFieldsHtml += '    <!-- Navegación entre pasos -->\n'
-        + '    <div class="' + p + '-step-nav">\n'
+        + '    <div class="' + p + '-step-nav" hidden data-step-ui>\n'
         + '      <button type="button" class="' + p + '-btn ' + p + '-btn-ghost ' + p + '-btn-' + design.buttonSize + '" data-step-prev hidden>Anterior</button>\n'
         + '      <button type="button" class="' + p + '-btn ' + p + '-btn-primary ' + p + '-btn-' + design.buttonSize + '" data-step-next>Siguiente</button>\n'
         + '    </div>\n';
@@ -287,7 +288,7 @@
       : '  <link rel="stylesheet" href="styles.css">';
 
     const bodyScript = embedAssets
-      ? '  <script>\n' + embedAssets.js.replace(/<\/script/gi, '<\\/script') + '\n  </script>'
+      ? '  <script type="module">\n' + embedAssets.js.replace(/<\/script/gi, '<\\/script') + '\n  </script>'
       : '  <script src="script.js" defer></script>';
 
     return '<!DOCTYPE html>\n'
@@ -415,6 +416,7 @@
       + '.' + p + '-col-100 { grid-column: span 12; }\n\n'
       + '/* Campos y etiquetas */\n'
       + '.' + p + '-field { display: flex; flex-direction: column; gap: 6px; }\n'
+      + '.' + p + '-form [hidden] { display: none !important; }\n'
       + '.' + p + '-field[hidden] { display: none !important; }\n'
       + '.' + p + '-field-row { display: flex; flex-direction: column; gap: 6px; }\n'
       + '.' + p + '-label { display: inline-flex; align-items: center; gap: 5px; font-size: 0.9em; font-weight: 600; }\n'
@@ -638,6 +640,7 @@
       + '    statusBox.className = "' + p + '-status " + (type === "error" ? "is-error" : "is-success");\n'
       + '    statusBox.hidden = false;\n'
       + '  }\n\n'
+      + '  const disabledByDesign = new Set(form.querySelectorAll(":disabled"));\n'
       + '  /* Evalúa y aplica la lógica condicional */\n'
       + '  function updateConditionalFields() {\n'
       + '    const data = collectFormData();\n'
@@ -655,7 +658,7 @@
       + '      else if (op === "not_empty") visible = current.trim() !== "";\n\n'
       + '      wrapper.hidden = !visible;\n'
       + '      wrapper.querySelectorAll("input, select, textarea, button").forEach(function (ctrl) {\n'
-      + '        ctrl.disabled = !visible;\n'
+      + '        ctrl.disabled = disabledByDesign.has(ctrl) || Boolean(ctrl.closest("[data-cond-field][hidden]"));\n'
       + '      });\n'
       + '    });\n'
       + '  }\n\n'
@@ -721,19 +724,22 @@
       + '  /* Soporte de formularios multipaso */\n'
       + '  const stepPanels = Array.from(form.querySelectorAll("[data-step-panel]"));\n'
       + '  if (stepPanels.length > 1) {\n'
+      + '    form.querySelectorAll("[data-step-ui]").forEach(function (el) { el.hidden = false; });\n'
       + '    let currentStep = 0;\n'
       + '    const prevBtn = form.querySelector("[data-step-prev]");\n'
       + '    const nextBtn = form.querySelector("[data-step-next]");\n'
       + '    const indicators = Array.from(form.querySelectorAll("[data-step-indicator]"));\n'
       + '    const progressFill = form.querySelector(".' + p + '-progress-fill");\n'
       + '    const progressTrack = form.querySelector(".' + p + '-progress-track");\n\n'
-      + '    function showStep(idx) {\n'
+      + '    function showStep(idx, focus) {\n'
       + '      currentStep = idx;\n'
       + '      stepPanels.forEach(function (panel, i) {\n'
       + '        panel.hidden = i !== idx;\n'
       + '        panel.classList.toggle("is-active", i === idx);\n'
       + '      });\n'
+      + '      if (focus) stepPanels[idx].querySelector("legend")?.focus();\n'
       + '      indicators.forEach(function (ind, i) {\n'
+      + '        if (i === idx) ind.setAttribute("aria-current", "step"); else ind.removeAttribute("aria-current");\n'
       + '        ind.classList.toggle("is-active", i === idx);\n'
       + '        ind.classList.toggle("is-done", i < idx);\n'
       + '      });\n'
@@ -742,10 +748,10 @@
       + '      if (prevBtn) prevBtn.hidden = idx === 0;\n'
       + '      if (nextBtn) nextBtn.hidden = idx === stepPanels.length - 1;\n'
       + '    }\n\n'
-      + '    if (prevBtn) prevBtn.addEventListener("click", function () { if (currentStep > 0) showStep(currentStep - 1); });\n'
+      + '    if (prevBtn) prevBtn.addEventListener("click", function () { if (currentStep > 0) showStep(currentStep - 1, true); });\n'
       + '    if (nextBtn) nextBtn.addEventListener("click", function () {\n'
       + '      if (validateScope(stepPanels[currentStep]) && currentStep < stepPanels.length - 1) {\n'
-      + '        showStep(currentStep + 1);\n'
+      + '        showStep(currentStep + 1, true);\n'
       + '      }\n'
       + '    });\n'
       + '    showStep(0);\n'

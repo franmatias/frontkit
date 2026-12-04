@@ -45,9 +45,14 @@ export function importHtml(source: string) {
       'h2',
       'h3',
       'datalist',
+      'small',
     ],
     ALLOWED_ATTR: [
       'role',
+      'class',
+      'list',
+      'aria-describedby',
+      'accept',
       'aria-label',
       'name',
       'id',
@@ -85,6 +90,7 @@ export function importHtml(source: string) {
       .find((l) => el.id && l.htmlFor === el.id)
       ?.textContent?.trim() || el.closest('label')?.textContent?.trim()
   const parents = new Map<Element, string>()
+  const elementsById = new Map(Array.from(fragment.querySelectorAll('[id]'), el => [el.id, el]))
   const containerSelector = 'fieldset,div[role="group"]'
   for (const el of form.querySelectorAll<HTMLInputElement>(
     `${containerSelector},input,select,textarea,button`,
@@ -93,6 +99,8 @@ export function importHtml(source: string) {
       const uid = crypto.randomUUID()
       const label = el.querySelector(':scope > legend')?.textContent || el.getAttribute('aria-label') || 'Grupo de campos'
       parents.set(el, uid)
+      const owner = el.parentElement?.closest(containerSelector)
+      if (owner) notes.add('Los grupos anidados se importan como grupos independientes.')
       fields.push({ uid, type: el.matches('fieldset') ? 'fieldset' : 'group', label, legend: label })
       continue
     }
@@ -111,6 +119,13 @@ export function importHtml(source: string) {
     const name = el.name || 'campo_' + (fields.length + 1)
     let label = labelFor(el) || el.textContent?.trim() || name
     let options: Record<string, unknown>[] = []
+    const list = elementsById.get(el.getAttribute('list') || '')
+    if (type === 'text' && list?.tagName === 'DATALIST') {
+      type = 'datalist'
+      options = Array.from(list.querySelectorAll('option'), option => ({
+        label: option.label || option.value, value: option.value, checked: false, group: '',
+      }))
+    }
     if (el.tagName === 'SELECT') {
       type = el.multiple
         ? 'multiselect'
@@ -156,6 +171,11 @@ export function importHtml(source: string) {
       required: el.required,
       disabled: el.disabled,
       readonly: el.readOnly,
+      customClass: el.className,
+      multipleFiles: type === 'file' && el.multiple,
+      accept: type === 'file' ? el.accept : '',
+      helpText: (el.getAttribute('aria-describedby') || '').split(/\s+/)
+        .map(ref => elementsById.get(ref)?.textContent?.trim()).filter(Boolean).join(' '),
       autocomplete: el.autocomplete || '',
       placeholder: el.placeholder || '',
       defaultValue:

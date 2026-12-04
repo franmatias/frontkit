@@ -9,7 +9,7 @@ const walk = async path => (await Promise.all((await readdir(path, { withFileTyp
 const flatten = (data, prefix = '') => Object.entries(data).flatMap(([key, value]) => typeof value === 'object'
   ? flatten(value, prefix + key + '.') : [prefix + key])
 const registry = await readFile('src/core/registry.ts', 'utf8')
-const ids = [...registry.matchAll(/id: '([a-z][a-z0-9-]+)', category:/g)].map(match => match[1])
+const ids = [...registry.matchAll(/\bid:\s*'([a-z][a-z0-9-]+)'\s*,\s*category\s*:/g)].map(match => match[1])
 if (!ids.length || new Set(ids).size !== ids.length) throw new Error('Identificadores de herramienta inválidos')
 const locales = await readdir('src/i18n/locales')
 const reference = await read('src/i18n/locales/es-ES/common.json')

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import DesignExportLinks from '../../components/shared/DesignExportLinks.vue'
 import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {useRouter} from 'vue-router'
@@ -17,7 +19,7 @@ const steps=['Proyecto','Fundamentos','Tipografía','Layout','Componentes','Movi
 const file=ref('css/styles.css'),dark=ref(false),message=ref(''),gzip=ref<number>()
 const result=computed(()=>{try{return assemble(state.value,active.value)}catch(e){return {files:{} as Record<string,string>,errors:[String(e)],warnings:[],contrast:0,preview:'',css:''}}})
 const cssBytes=computed(()=>new Blob([result.value.css]).size)
-const documentSource=computed(()=>`<!doctype html><html lang="es" data-theme="${dark.value?'dark':'light'}"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${baseCsp}"><title>Guía de estilo</title><style>${styleText(result.value.css)}</style>${result.value.preview}</html>`)
+const documentSource=computed(()=>`<!doctype html><html lang="es" data-theme="${dark.value?'dark':'light'}"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${baseCsp}"><title>{{ t('detail.starter-kit.styleGuide') }}</title><style>${styleText(result.value.css)}</style>${result.value.preview}</html>`)
 watch(()=>result.value.css,async(css,_,cleanup)=>{let stale=false;cleanup(()=>{stale=true});gzip.value=undefined;if(typeof CompressionStream==='undefined')return;const bytes=await new Response(new Blob([css]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();if(!stale)gzip.value=bytes.byteLength},{immediate:true})
 const value=(e:Event)=>(e.target as HTMLInputElement).value
 function set<K extends keyof State>(k:K,val:State[K]){update(s=>{s[k]=val},k)}
@@ -33,7 +35,7 @@ async function review(){
  if(approvedCss===result.value.css&&approvedHtml===result.value.preview)return true
  const session=new AbortController();reviewSession=session;reviewing.value=true
  try{const {auditDemo}=await import('./audit');const css=result.value.css,html=result.value.preview
- auditIssues.value=await auditDemo(html,css,state.value.dark!=='desactivado',session.signal,label=>reviewText.value='Auditando '+label)
+ auditIssues.value=await auditDemo(html,css,state.value.dark!=='desactivado',session.signal,label=>{reviewText.value='Auditando '+label})
  if(auditIssues.value.length){reviewText.value='Revisa las incidencias antes de exportar.';return false}
  approvedCss=css;approvedHtml=html;reviewText.value='Auditoría completada sin incidencias graves o críticas.';return true
  }catch(e){if(!session.signal.aborted)reviewText.value=String(e);return false}finally{reviewing.value=false}
@@ -57,6 +59,6 @@ async function audit(){const id=await sendAudit('starter-kit',result.value.previ
 <div v-if="active?.contributions.length" class="sources"><h3>Instantáneas del proyecto</h3><label v-for="c in active.contributions" :key="c.tool" class="check"><input type="checkbox" :checked="!state.excluded.includes(c.tool)" @change="set('excluded',state.excluded.includes(c.tool)?state.excluded.filter(v=>v!==c.tool):[...state.excluded,c.tool])"/>{{c.tool}} · {{c.layer}}</label></div>
 <p v-for="error in result.errors" :key="error" role="alert">{{error}}</p>
 <div class="actions"><button class="btn" :disabled="state.step===0" @click="set('step',state.step-1)">Anterior</button><button v-if="state.step<7" class="btn primary" @click="set('step',state.step+1)">Siguiente</button><button v-else class="btn primary" :disabled="!!result.errors.length||reviewing" @click="archive">Descargar ZIP</button></div></section>
-<section class="panel demo"><div class="panel-top"><h2>Guía de estilo</h2><label class="check"><input type="checkbox" v-model="dark" :disabled="state.dark==='desactivado'"/>Vista oscura</label></div><iframe sandbox="" title="Guía de estilo del proyecto" :srcdoc="documentSource"/>
+<section class="panel demo"><div class="panel-top"><h2>{{ t('detail.starter-kit.styleGuide') }}</h2><label class="check"><input type="checkbox" v-model="dark" :disabled="state.dark==='desactivado'"/>Vista oscura</label></div><iframe sandbox="" title="Guía de estilo del proyecto" :srcdoc="documentSource"/>
 <template v-if="state.step===7"><DesignExportLinks :css="result.css" :html="result.preview"/><label>Archivo<select v-model="file"><option v-for="(_,path) in result.files" :key="path">{{path}}</option></select></label><textarea readonly :value="result.files[file]" aria-label="Contenido del archivo" rows="10"/><div class="actions"><button class="btn" @click="copy(result.files[file])">Copiar archivo</button><button class="btn" @click="download(file.split('/').pop()!,result.files[file],'text/plain')">Descargar archivo</button></div></template></section></div></div></template>
 <style scoped>.starter,.settings,.demo,.sources{display:grid;gap:.85rem;min-width:0;align-content:start}.steps{display:flex;gap:.4rem;flex-wrap:wrap}.steps [aria-current]{background:var(--accent);color:var(--accent-ink)}.builder{display:grid;grid-template-columns:minmax(14rem,.8fr) minmax(0,1.5fr);gap:1rem;align-items:start}.demo iframe{width:100%;height:clamp(26rem,60vh,50rem);border:1px solid var(--line);border-radius:.6rem}.demo textarea{width:100%;font-family:monospace}@media(max-width:850px){.builder{grid-template-columns:minmax(0,1fr)}}</style>

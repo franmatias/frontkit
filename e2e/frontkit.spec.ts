@@ -5,7 +5,7 @@ test('catálogo, búsqueda y enlace directo @smoke', async ({ page }) => {
   await page.goto('./')
   await expect(page.getByRole('heading', { name: 'Herramientas para diseñar en la web' })).toBeVisible()
   await page.getByRole('searchbox').fill('maquetacion')
-  await expect(page.getByRole('main').getByRole('link', { name: 'Grid y Flexbox' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: 'Grid y Flexbox', exact: true })).toBeVisible()
   const response = await page.goto('./tools/gradient')
   expect(response?.status()).toBe(404)
   await expect(page.getByRole('heading', { name: 'Gradientes', exact: true })).toBeVisible()

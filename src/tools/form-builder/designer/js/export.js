@@ -5,7 +5,8 @@
 (function (global) {
   'use strict';
 
-  const FF = (global.FormForge = global.FormForge || {});
+  global.FormForge ||= {};
+  const FF = global.FormForge;
 
   function sanitizeFilename(name) {
     return String(name || 'formforge')
@@ -154,7 +155,18 @@
     const files = [
       { name: 'index.html', content: generated.html },
       { name: 'styles.css', content: generated.css },
-      { name: 'script.js', content: generated.js }
+      { name: 'script.js', content: generated.js },
+      ...Object.entries({ ...FF.contractFiles(project), ...FF.componentFiles(project) }).map(([name, content]) => ({ name, content })),
+      { name: 'README.md', content: [
+        '# Formulario', '',
+        'Abre index.html para probar el formulario. Configura el destino y valida los datos en tu servidor antes de publicar.',
+        'Copia el componente React, Vue o Svelte junto con styles.css para integrarlo en tu aplicación. Lee los valores con FormData.',
+        'schema.json usa JSON Schema 2020-12. Activa la validación de formatos en tu validador.',
+        'Puedes usar schema.valibot.ts con Valibot 1 o schema.zod.ts con Zod 4. form-values.ts describe los valores normalizados.',
+        'Antes de validar FormData convierte números y booleanos, agrupa selecciones múltiples y omite los campos opcionales vacíos.',
+        'Los archivos se representan por listas de nombres. Valida su contenido, tamaño y permisos por separado.',
+        'Comprueba también las condiciones entre campos y las reglas de negocio en el servidor.', ''
+      ].join('\n') }
     ];
 
     if (typeof global.JSZip === 'function') {
